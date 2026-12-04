@@ -21,8 +21,8 @@ This checklist captures the current known gaps in the Scouter app after a light 
 ## Product Gaps
 
 - [x] Add empty/error states for scouter event list, event detail, pit form unavailable, and no teams/no games.
-- [ ] Add confirmation before leaving an in-progress scouting form.
-- [ ] Add "saved offline / pending uploads" UI so scouters know data is queued.
+- [x] Add confirmation before leaving an in-progress scouting form.
+- [x] Add "saved offline / pending uploads" UI so scouters know data is queued.
 - [ ] Add admin controls for deleting/editing events, teams, games, pit data, and registration codes.
 - [ ] Add user management: view registered users, roles, team admins, and revoke access.
 - [ ] Add onboarding/help copy for demo mode vs real submission.
@@ -36,13 +36,17 @@ This checklist captures the current known gaps in the Scouter app after a light 
 
 ## Nice Next
 
-- [ ] Add tests for scoring calculations and form initialization per game year.
-- [ ] Add tests for offline queue save/resend, especially retry failures.
-- [ ] Add a local seed/demo dataset for reliable demo mode.
+- [x] Add tests for scoring calculations and form initialization per game year.
+- [x] Add tests for offline queue save/resend, especially retry failures.
+- [x] Add a local seed/demo dataset for reliable demo mode.
 - [ ] Document required `.env.local` keys for Firebase and The Blue Alliance.
-- [ ] Add a CI command that verifies scouter app lint/typecheck from the monorepo root.
+- [x] Add a repeatable verification command for lint/typecheck/tests from the monorepo root: `bun run scouter:check`.
 
 ## Audit Notes
 
 - Checked scouter routes, stores, forms, Firebase/TBA hooks, and shared UI form code.
 - Ran `bun run lint` from `apps/scouter`; it failed at ESLint parser setup before code-level linting.
+
+## Competition audit — December 2026
+
+See [competition readiness](scouter-competition-readiness.md) for verification results and remaining release checks.

@@ -35,6 +35,9 @@ module.exports = {
 		'react/react-in-jsx-scope': 'off',
 		'@typescript-eslint/no-empty-object-type': 'off'
 	},
+	overrides: [
+		{files: ['**/*.ts', '**/*.tsx'], rules: {'react/prop-types': 'off'}},
+	],
 	ignorePatterns: [
 		'**/node_modules/**',
 		'**/.next/**',
@@ -51,6 +54,9 @@ module.exports = {
 		'**/.DS_Store',
 	],
 	settings: {
+		'import/resolver': {
+			typescript: {project: ['./apps/*/tsconfig.json', './packages/*/tsconfig.json']},
+		},
 		react: {
 			version: 'detect',
 		},
