@@ -1,0 +1,31 @@
+# This Worker serves only the exported Scouter web app. Firebase remains the
+# backend, and the Nexus notification Worker has its own separate configuration.
+name = "davinci4744-scouter"
+main = "worker/index.ts"
+compatibility_date = "2026-11-25"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "scouting.davinci4744.com"
+custom_domain = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/tba", "/api/tba/*"]
+not_found_handling = "single-page-application"
+# The service worker must fetch /index.html without a redirect.
+html_handling = "none"
+
+
+[vars]
+FIREBASE_PROJECT_ID = "scouting-app-3e18a"
+
+[[ratelimits]]
+name = "TBA_RATE_LIMITER"
+namespace_id = "47440401"
+
+[ratelimits.simple]
+limit = 60
+period = 60

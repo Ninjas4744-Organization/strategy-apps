@@ -23,7 +23,7 @@ Run from the monorepo root:
 bun run scouter:check
 ```
 
-This typechecks Scouter and both shared packages, runs ESLint, and executes 28 regression tests (zero failures), including the PWA shell and offline storage tests.
+This typechecks Scouter and both shared packages, runs ESLint, and executes 36 regression tests (zero failures), including the PWA shell and offline storage tests.
 
 Integration tests can run against **only an isolated local demo Firebase project** with the repository's Firestore rules:
 

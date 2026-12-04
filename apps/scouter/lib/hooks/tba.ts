@@ -1,14 +1,23 @@
 import {useQuery} from "@tanstack/react-query";
 import axios from "axios";
+import {auth} from "@/lib/firebase/auth";
+import {shouldUseFirebaseEmulator} from "@/lib/firebase/emulator";
+import {Platform} from "react-native";
 
-const TBA_BASE = "https://www.thebluealliance.com/api/v3";
+const TBA_PROXY = Platform.OS === "web" ? "/api/tba" : "https://scouting.davinci4744.com/api/tba";
 
-export const TBA = (endpoint: string) => axios.get(`${TBA_BASE}${endpoint}`, {
-	timeout: 10000,
-	headers: {
-		'X-TBA-Auth-Key': process.env.EXPO_PUBLIC_TBA_API_KEY,
-	}
-});
+// TBA credentials are server-only. Both clients use their Firebase session
+// to access the same limited event-lookup endpoint.
+export const TBA = async (endpoint: string) => {
+	if (shouldUseFirebaseEmulator) throw new Error("External event lookup is disabled in the Firebase emulator.");
+	const user = auth.currentUser;
+	if (!user || user.isAnonymous) throw new Error("Sign in as an app administrator to look up events.");
+	const token = await user.getIdToken();
+	return axios.get(TBA_PROXY + endpoint, {
+		timeout: 35000,
+		headers: {Authorization: `Bearer ${token}`},
+	});
+};
 
 export const useTBA = (endpoint: string) => {
 	return useQuery({

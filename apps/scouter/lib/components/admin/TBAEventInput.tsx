@@ -1,6 +1,6 @@
 import {useCallback, useMemo, useState} from "react";
 import {ActivityIndicator, FlatList, TouchableOpacity, View} from "react-native";
-import axios from "axios";
+import {TBA} from "@/lib/hooks/tba";
 import {BottomSheet, Icon, NativeTextField, Text, TextInput, TextInputIcon} from "@ninjas-strategy/ui";
 import styled from "styled-components/native";
 import {TBAEventSimple} from "@/lib/interfaces/TBAEventSimple";
@@ -14,8 +14,6 @@ type TBAEventInputProps = {
 	onSelect?: (ev: TBAEventSimple) => void;
 	disabled?: boolean;
 };
-
-const TBA_BASE = "https://www.thebluealliance.com/api/v3";
 
 const TitleContainer = styled.View`
 	padding: 8px 12px;
@@ -97,11 +95,7 @@ export const TBAEventInput: React.FC<TBAEventInputProps> = ({year, label = "FRC 
 		setLoading(true);
 		setErr(null);
 		try {
-			const res = await axios.get(`${TBA_BASE}/events/${year}/simple`, {
-				headers: {
-					"X-TBA-Auth-Key": process.env.EXPO_PUBLIC_TBA_API_KEY,
-				},
-			});
+			const res = await TBA(`/events/${year}/simple`);
 			if (!res.data) {
 				throw new Error(`Error ${res.status}: ${res.statusText}`);
 			}

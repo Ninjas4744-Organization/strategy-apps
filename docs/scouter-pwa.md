@@ -16,19 +16,62 @@ The export creates `dist/` containing the Expo SPA, app manifest, Ninja Scouter 
 
 The preview listens on `http://127.0.0.1:8080`. Loopback is a secure context for local development; a LAN HTTP address is not. A device on Android can access the preview and local Firebase emulators over USB via ADB reverse. On a physical iPhone, use a trusted HTTPS staging URL rather than installing an untrusted certificate.
 
-## Hosting
+## Production hosting and GitHub deployments
 
-Host the entire generated `dist/` directory on **HTTPS at the root of a stable origin** (for example, a dedicated scouting subdomain). Configure the SPA fallback for client-side routes to `/index.html`, and allow the browser to revalidate `/sw.js`, `/index.html`, and `/manifest.webmanifest`. Do not let a CDN modify or minify the generated asset bytes: the service worker verifies each file before installing the shell.
+Production origin: **https://scouting.davinci4744.com**. The dedicated
+`davinci4744-scouter` Worker is configured in `apps/scouter/wrangler.toml`.
+It serves the Expo SPA as static assets, with routing for dynamic Expo Router
+links and no redirect for `/index.html` (the offline worker precaches this exact
+file). The existing Firebase project, `scouting-app-3e18a`, remains the backend;
+the separate Nexus notifier Worker is unchanged.
 
-Firebase Hosting is one option. The separate `firebase.pwa.json` targets only the Scouter website, not the Firestore rules or any other website. When ready to deploy, bind the `scouter` hosting target to the intended Firebase Hosting site and deploy using that explicit config and project. This requires a site set up on the correct project; **no hosting deployment has been performed**.
+The `.github/workflows/scouter-pwa.yml` workflow runs on Scouter-related changes
+to `master` and can also be manually dispatched from `master`. It installs the
+locked workspace dependencies, runs `scouter:check`, exports the app with a fresh
+Metro cache, verifies the embedded Firebase project/web client configuration,
+deploys only the Scouter Worker, and checks the live service worker, deep-link
+routing, event lookup authorization and all precached asset hashes.
+
+The GitHub environment is named `scouter-production` and allows only the
+`master` branch. Store the following **environment secrets** (not in Git):
+
+- `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` with Workers deployment permissions.
+- `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`,
+  `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`,
+  `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`,
+  and optional `EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID` from the existing web app's public client config.
+
+**Do not add a TBA API key or a Firebase service account to GitHub build
+variables.** The Worker receives `TBA_API_KEY` and `FIREBASE_WEB_API_KEY` as
+Cloudflare runtime secrets; subsequent deployments preserve them. It accepts
+only the event listing and team-key lookup routes, checks the Firebase session
+and app-admin role, rate-limits lookups and forwards the TBA key only to the
+Blue Alliance. TBA lookups require internet access. New native builds also use
+this endpoint; rotate any old client-bundled TBA credential after migrating
+installed native clients.
+
+### Manual deployment / recovery
+
+From the root, run `bun run scouter:check`. From `apps/scouter`, supply the
+authorized Firebase **public client variables**, then:
 
 ```sh
-# After choosing the actual Firebase project and Hosting site:
-firebase target:apply hosting scouter YOUR_HOSTING_SITE_ID --project YOUR_FIREBASE_PROJECT
-firebase deploy --config firebase.pwa.json --only hosting:scouter --project YOUR_FIREBASE_PROJECT
+bun run export-web:production
+npx --yes wrangler@4.165.0 deploy --config wrangler.toml --strict
+bun run verify-web:deployment
 ```
 
-Do not use the isolated emulator export for production. Use a separate staging origin for testing before the event.
+The production exporter fails closed on missing configuration, the emulator
+flag or the wrong project. It clears the bundler cache and checks the actual
+export, so a previous demo/emulator build cannot be uploaded accidentally.
+The Worker keeps the same HTTPS hostname. Avoid zone-level cache rules or
+transformations that change app-shell bytes or prevent `/sw.js` from
+revalidating. No Firebase rules or data are deployed by this workflow.
+
+The prior `firebase.pwa.json` remains an optional hosting configuration;
+do not deploy it to the production hostname. If testing locally with
+`serve-web`, TBA lookups are disabled in the emulator and production TBA
+lookups require the online Worker and an authorized app-admin session.
 
 ## Scout setup (while connected)
 

@@ -8,6 +8,8 @@
     "ios": "expo run:ios",
     "web": "IS_WEB=true expo start --web",
     "export-web": "node scripts/export-pwa.mjs",
+    "export-web:production": "node scripts/export-pwa-production.mjs",
+    "verify-web:deployment": "node scripts/verify-pwa-deployment.mjs",
     "serve-web": "node scripts/serve-pwa.mjs",
     "lint": "expo lint"
   },
