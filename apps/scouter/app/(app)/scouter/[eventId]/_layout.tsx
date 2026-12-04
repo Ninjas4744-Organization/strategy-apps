@@ -25,9 +25,8 @@ export default observer(function GameLayout() {
 	return <StackWrapper>
 		<Stack
 			screenOptions={{
-				header: ({route}) => <Header route={route} />,
+				header: ({route}) => <Header route={route} eventId={eventIdString} />,
 				contentStyle: {backgroundColor: 'transparent'},
-				headerBlurEffect: 'light',
 				gestureEnabled: false,
 			}}
 		/>

@@ -1,7 +1,7 @@
 import {observer} from "mobx-react-lite";
 import {useCallback, useState} from "react";
 import {ScrollView, TouchableOpacity} from "react-native";
-import {useFocusEffect, useGlobalSearchParams, useRouter} from "expo-router";
+import {useFocusEffect, useLocalSearchParams, useRouter} from "expo-router";
 import {Card, CardSurface, FlexGrow, FormDialog, Icon, IconContainer, Loading, Row, Subtitle, Title, showSnackbar} from "@ninjas-strategy/ui";
 import styled from "styled-components/native";
 import gameStore, {MAX_QUALIFICATION_MATCH_NUMBER} from "@/lib/stores/gameStore";
@@ -9,6 +9,7 @@ import eventsStore from "@/lib/stores/eventsStore";
 import eventActiveUsersStore from "@/lib/stores/eventActiveUsersStore";
 import eventMatchesStore from "@/lib/stores/eventMatchesStore";
 import userStore from "@/lib/stores/userStore";
+import {games} from "@ninjas-strategy/frc-games";
 import {type EventMatch, type EventMatchStatus} from "@/lib/models/EventMatch";
 
 type MatchType = "qualification" | "practice";
@@ -29,13 +30,13 @@ const isPositiveInteger = (value: number) => Number.isInteger(value) && value > 
 export default observer(function ScouterMatchSelector() {
 	const router = useRouter();
 	const [showManualDialog, setShowManualDialog] = useState(false);
-	const {eventId: eventIdParam, matchType: matchTypeParam} = useGlobalSearchParams();
+	const {eventId: eventIdParam, matchType: matchTypeParam} = useLocalSearchParams();
 	const eventId = Array.isArray(eventIdParam) ? eventIdParam[0] : eventIdParam;
 	const matchTypeParamString = Array.isArray(matchTypeParam) ? matchTypeParam[0] : matchTypeParam;
 	const matchType: MatchType = matchTypeParamString === "practice" ? "practice" : "qualification";
 	const event = eventId ? eventsStore.events[eventId] : undefined;
 	const matches = matchType === "practice" ? eventMatchesStore.practiceMatchesList : eventMatchesStore.qualificationMatchesList;
-	const canSubmitReports = !!userStore.user?.isAnonymous || (event?.active !== false && eventActiveUsersStore.isCurrentUserActive);
+	const canSubmitReports = !!event && !!games[event.year] && (!!userStore.user?.isAnonymous || (event.active !== false && eventActiveUsersStore.isCurrentUserActive));
 
 	useFocusEffect(useCallback(() => {
 		if (!eventId || eventId === "undefined") {
@@ -61,7 +62,7 @@ export default observer(function ScouterMatchSelector() {
 		}
 	};
 
-	const startScouting = (match: EventMatch, teamNumber: string) => {
+	const startScouting = async (match: EventMatch, teamNumber: string) => {
 		if (!eventId || eventId === "undefined" || !event)
 			return;
 		if (!canSubmitReports) {
@@ -69,35 +70,40 @@ export default observer(function ScouterMatchSelector() {
 			return;
 		}
 
-		gameStore.startGame(teamNumber, match.matchNumber, event.year, matchType);
+		if (!isEventTeam(Number(teamNumber), event.teams) || !isPositiveInteger(Number(match.matchNumber)) || Number(match.matchNumber) > MAX_QUALIFICATION_MATCH_NUMBER) {
+			showSnackbar('Invalid schedule data. Pick the team and match manually.');
+			return;
+		}
+		if (!await gameStore.startGame(eventId, String(Number(teamNumber)), String(Number(match.matchNumber)), event.year, matchType)) return false;
+		setShowManualDialog(false);
 		router.push(`/scouter/${eventId}/game/0`);
 	};
 
-	const startManualScouting = (data: ManualGameInputFormData) => {
+	const startManualScouting = async (data: ManualGameInputFormData) => {
 		if (!eventId || eventId === "undefined" || !event)
-			return;
+			return false;
 		if (!canSubmitReports) {
 			showReportsUnavailable();
-			return;
+			return false;
 		}
 
 		const teamNumber = normalizeNumberInput(data.teamNumber);
 		const gameNumber = normalizeNumberInput(data.gameNumber);
 		if (!isPositiveInteger(teamNumber) || !isEventTeam(teamNumber, event.teams)) {
 			showSnackbar("Choose a valid team from this event.");
-			return;
+			return false;
 		}
 		if (!isPositiveInteger(gameNumber) || gameNumber > MAX_QUALIFICATION_MATCH_NUMBER) {
 			showSnackbar(`Enter a valid ${matchType === "practice" ? "practice" : "qualification"} match number.`);
-			return;
+			return false;
 		}
 
+		if (!await gameStore.startGame(eventId, teamNumber.toString(), gameNumber.toString(), event.year, matchType)) return false;
 		setShowManualDialog(false);
-		gameStore.startGame(teamNumber.toString(), gameNumber.toString(), event.year, matchType);
 		router.push(`/scouter/${eventId}/game/0`);
 	};
 
-	if (!event || eventMatchesStore.isLoading) {
+	if (!event || eventMatchesStore.isLoading || eventActiveUsersStore.isLoading) {
 		return <Loading />;
 	}
 
@@ -150,7 +156,7 @@ export default observer(function ScouterMatchSelector() {
 							<Icon name={matchType === "practice" ? "science" : "sports-esports"} size={28} />
 						</IconContainer>
 						<MessageText>
-							<Title>{match.label}</Title>
+							<MatchTitle>{match.label}</MatchTitle>
 							<Subtitle>{matchStatusSubtitle(match)}</Subtitle>
 						</MessageText>
 						<FlexGrow />
@@ -159,7 +165,6 @@ export default observer(function ScouterMatchSelector() {
 								<MatchStatusText>{matchStatusLabel(match.status)}</MatchStatusText>
 							</MatchStatusBadge>
 						)}
-						<Icon name="chevron-right" size={24} />
 					</Row>
 					<AllianceSection>
 						<AllianceLabel>Red</AllianceLabel>
@@ -244,6 +249,8 @@ function matchStatusSubtitle(match: EventMatch) {
 
 	return "Choose the team you are scouting.";
 }
+
+const MatchTitle = styled(Title)`font-size: 20px;`;
 
 const MatchCard = styled(CardSurface)`
 	margin: 8px 16px;

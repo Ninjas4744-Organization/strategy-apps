@@ -1,12 +1,13 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {BeautifulButton, FormGroup, showSnackbar, Subtitle, TextInput, Title} from "@ninjas-strategy/ui";
-import {useLocalSearchParams, useRouter} from "expo-router";
+import {useLocalSearchParams} from "expo-router";
 import styled from "styled-components/native";
 import {updateProfile} from "firebase/auth";
 import {db} from "@/lib/firebase/firestore";
 import {doc, setDoc} from "firebase/firestore";
 import {z, ZodError} from "zod";
 import userStore from "@/lib/stores/userStore";
+import {UserType} from "@/lib/interfaces/UserType";
 import {observer} from "mobx-react-lite";
 import {KeyboardAwareScrollView} from "react-native-keyboard-controller";
 
@@ -33,7 +34,6 @@ const Container = styled.View`
 `;
 
 export default observer(function RegistrationDetailsPage() {
-	const router = useRouter();
 	const {teamNumber, userType} = useLocalSearchParams();
 
 	const [name, setName] = useState("");
@@ -42,23 +42,38 @@ export default observer(function RegistrationDetailsPage() {
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [loading, setLoading] = useState(false);
 
-	const {signUp} = userStore;
+	const {signUp, setRegistering} = userStore;
+	useEffect(() => () => setRegistering(false), [setRegistering]);
 
 	const handleRegister = async () => {
 		try {
+			if (loading) return;
 			setLoading(true);
+			const team = Number(teamNumber);
+			if (!name.trim() || !Number.isInteger(team) || team <= 0 || team > 20000 ||
+				(userType !== UserType.SCOUTER && userType !== UserType.TEAM_ADMIN)) {
+				showSnackbar('Invalid registration details. Return to the registration code screen.');
+				return;
+			}
 			userSchema.parse({email, password, confirmPassword});
 
-			const userCred = await signUp(email, password);
-			await updateProfile(userCred.user, {displayName: name});
+			setRegistering(true);
+			// If a previous attempt created Auth but the profile write failed, retry that write.
+			const existing = userStore.user;
+			if (existing && existing.email !== email.trim()) {
+				showSnackbar('Use the same email to finish this registration.');
+				return;
+			}
+			const user = existing?.email === email.trim() ? existing : (await signUp(email.trim(), password)).user;
+			await updateProfile(user, {displayName: name.trim()});
 
-			await setDoc(doc(db, "users", userCred.user.uid), {
-				name,
-				team: parseInt(teamNumber as string),
+			await setDoc(doc(db, "users", user.uid), {
+				name: name.trim(),
+				team,
 				type: userType,
 			});
 
-			router.replace("/");
+			setRegistering(false);
 			showSnackbar("Welcome to Team " + teamNumber + "!");
 		} catch (err: unknown) {
 			if (err instanceof ZodError) {

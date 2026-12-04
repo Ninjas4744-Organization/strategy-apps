@@ -1,3 +1,4 @@
+import {PendingReports} from "@/lib/components/PendingReports";
 import {HeaderButtons, Loading} from "@ninjas-strategy/ui";
 import {observer} from "mobx-react-lite";
 import {Href, Stack, useRouter} from "expo-router";
@@ -35,6 +36,7 @@ export default observer(function ScouterIndex() {
 			<ScreenHeader
 				title="Events"
 				right={<HeaderButtons buttons={[{onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'}]}/>} />
+			<PendingReports />
 			<EventsList
 				events={eventsList}
 				onSelect={id => {

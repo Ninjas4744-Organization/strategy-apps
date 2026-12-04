@@ -3,6 +3,8 @@ import {collection, doc, DocumentData, QueryDocumentSnapshot, serverTimestamp, s
 import {type Subscription} from "rxjs";
 import {db} from "@/lib/firebase/firestore";
 import {observeCollection} from "@/lib/utilities";
+import {observeCachedDoc} from "@/lib/firebase/scoutingCache";
+import {UserType} from "@/lib/interfaces/UserType";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import userStore from "@/lib/stores/userStore";
 import {type TeamUser} from "@/lib/stores/teamUsersStore";
@@ -67,7 +69,23 @@ class EventActiveUsersStore {
 			return;
 		}
 
+		const uid = userStore.user?.uid;
+		if (userStore.user?.isAnonymous) return;
 		this.isLoading = true;
+		if (uid && userStore.userData?.type === UserType.SCOUTER) {
+			this.subscription = observeCachedDoc(doc(db, 'events', eventId, 'activeUsers', uid), uid).subscribe({
+				next: snapshot => runInAction(() => {
+					const data = snapshot.data();
+					this.activeUsers = data ? {[uid]: {id: uid, active: data.active === true}} : {};
+					this.isLoading = false;
+				}),
+				error: error => {
+					showSnackbar(`Failed to load event access: ${error.message}`);
+					runInAction(() => this.reset());
+				},
+			});
+			return;
+		}
 		this.subscription = observeCollection(collection(db, 'events', eventId, 'activeUsers')).subscribe({
 			next: activeUsers => {
 				runInAction(() => this.applyActiveUsers(activeUsers));

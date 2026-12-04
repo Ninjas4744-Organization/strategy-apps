@@ -10,7 +10,7 @@ export const Loader = observer(({subscribe, unsubscribe}: LoaderProps) => {
 	useEffect(() => {
 		subscribe();
 		return () => unsubscribe();
-	}, []);
+	}, [subscribe, unsubscribe]);
 
 	return null;
 });

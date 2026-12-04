@@ -1,10 +1,11 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {collection, DocumentData, QueryDocumentSnapshot} from "firebase/firestore";
+import {collection} from "firebase/firestore";
 import {type Subscription} from "rxjs";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {db} from "@/lib/firebase/firestore";
 import {EventMatch} from "@/lib/models/EventMatch";
-import {observeCollection} from "@/lib/utilities";
+import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
+import userStore from "@/lib/stores/userStore";
 
 type EventMatches = {
 	[matchId: string]: EventMatch;
@@ -39,7 +40,7 @@ class EventMatchesStore {
 		this.subscribedEventId = null;
 	}
 
-	applyMatches(eventId: string, docs: QueryDocumentSnapshot<DocumentData>[]) {
+	applyMatches(eventId: string, docs: CachedCollectionDoc[]) {
 		const nextMatches: EventMatches = {};
 		for (const matchDoc of docs) {
 			const match = EventMatch.fromMap(matchDoc.id, eventId, matchDoc.data());
@@ -60,7 +61,7 @@ class EventMatchesStore {
 
 		this.subscribedEventId = eventId;
 		this.isLoading = true;
-		this.subscription = observeCollection(collection(db, 'events', eventId, 'matches')).subscribe({
+		this.subscription = observeCachedCollection(collection(db, 'events', eventId, 'matches'), userStore.user?.uid ?? '', `matches:${eventId}`).subscribe({
 			next: matches => {
 				runInAction(() => this.applyMatches(eventId, matches));
 			},

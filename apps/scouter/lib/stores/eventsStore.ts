@@ -1,5 +1,5 @@
 import {action, makeObservable, observable, runInAction} from "mobx";
-import {collection, doc, DocumentData, QueryDocumentSnapshot, query, setDoc, updateDoc, where} from "firebase/firestore";
+import {collection, doc, query, runTransaction, updateDoc, where} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
 import {UserType} from "@/lib/interfaces/UserType";
 import {Event} from "@/lib/models/Event";
@@ -8,7 +8,7 @@ import {TBAEventSimple} from "@/lib/interfaces/TBAEventSimple";
 import {TBA} from "@/lib/hooks/tba";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {type Subscription} from "rxjs";
-import {observeCollection} from "@/lib/utilities";
+import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
 
 type Events = {
 	[eventId: string]: Event;
@@ -20,12 +20,14 @@ type RouterLike = {
 
 class EventsStore {
 	isLoading: boolean = true;
+	isCreating = false;
 	events: Events = {};
 	private subscription: Subscription | null = null;
 
 	constructor() {
 		makeObservable(this, {
 			isLoading: observable,
+			isCreating: observable,
 			events: observable.ref,
 			subscribe: action.bound,
 			unsubscribe: action.bound,
@@ -41,7 +43,7 @@ class EventsStore {
 		this.isLoading = false;
 	}
 
-	applyEvents(docs: QueryDocumentSnapshot<DocumentData>[]) {
+	applyEvents(docs: CachedCollectionDoc[]) {
 		const nextEvents: Events = {};
 		for (const eventDoc of docs) {
 			const eventData = eventDoc.data();
@@ -76,12 +78,12 @@ class EventsStore {
 		}
 
 		this.isLoading = true;
-		const $events = observeCollection(eventsRef);
+		const $events = observeCachedCollection(eventsRef, userStore.user?.uid ?? "", `events:${userData?.type ?? "demo"}:${userData?.team ?? ""}`);
 		this.subscription = $events.subscribe({
 			next: events => {
 				runInAction(() => {
 					this.applyEvents(events);
-				})
+				});
 			},
 			error: error => {
 				showSnackbar(`Failed to load events: ${error.message}`);
@@ -102,18 +104,24 @@ class EventsStore {
 	}
 
 	async createEvent(eventData: TBAEventSimple, router: RouterLike) {
+		if (this.isCreating) return;
+		this.isCreating = true;
 		try {
 			const teamsRes = await TBA(`/event/${eventData.key}/teams/keys`);
+			if (!Array.isArray(teamsRes.data) || !teamsRes.data.length) throw new Error('No teams found for this event.');
 			const eventsRef = doc(db, 'events', eventData.key);
-			await setDoc(eventsRef, {
-				...eventData,
-				teams: teamsRes.data,
-				active: true,
+			await runTransaction(db, async transaction => {
+				if ((await transaction.get(eventsRef)).exists()) throw new Error('This event already exists.');
+				transaction.set(eventsRef, {...eventData, teams: teamsRes.data, active: true});
 			});
+			showSnackbar('Event created.');
+			router.back();
 		} catch (e) {
 			showSnackbar(`Failed to create event: ${e}`);
 		} finally {
-			router.back();
+			runInAction(() => {
+				this.isCreating = false;
+			});
 		}
 	}
 

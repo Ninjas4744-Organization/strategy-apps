@@ -3,7 +3,7 @@ import {observer} from "mobx-react-lite";
 import {useEffect} from "react";
 import {OfflineQueue} from "@/lib/OfflineQueue";
 import {StatusBar} from "expo-status-bar";
-import {AppThemeProvider, Snackbar, StackWrapper, useThemeBundle} from "@ninjas-strategy/ui";
+import {AppThemeProvider, Loading, Snackbar, StackWrapper, useThemeBundle} from "@ninjas-strategy/ui";
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import 'react-native-reanimated';
 import userStore from "@/lib/stores/userStore";
@@ -34,7 +34,10 @@ export default observer(function Root() {
 	const theme = useTheme();
 
 	useEffect(() => {
-		OfflineQueue.listenForConnectivityAndResend();
+		return OfflineQueue.listenForConnectivityAndResend();
+	}, []);
+
+	useEffect(() => {
 		theme.colors.background = 'transparent';
 	}, [theme.colors]);
 
@@ -55,8 +58,10 @@ export default observer(function Root() {
 });
 
 const RootNavigator = observer(function () {
-	const {user} = userStore;
+	const {user, isLoading, isRegistering} = userStore;
 	const {appTheme, mode} = useThemeBundle();
+
+	if (isLoading) return <Loading />;
 
 	return (
 		<>
@@ -70,7 +75,7 @@ const RootNavigator = observer(function () {
 							backgroundColor: 'transparent',
 						},
 					}}>
-					<Stack.Protected guard={!user}>
+					<Stack.Protected guard={!user || isRegistering}>
 						<Stack.Screen name="index" options={{headerShown: false}}/>
 						<Stack.Screen name="register/enter-code" options={{headerTitle: 'Register', headerBackButtonDisplayMode: 'minimal'}}/>
 						<Stack.Screen
@@ -83,7 +88,7 @@ const RootNavigator = observer(function () {
 								};
 							}}/>
 					</Stack.Protected>
-					<Stack.Protected guard={!!user}>
+					<Stack.Protected guard={!!user && !isRegistering}>
 						<Stack.Screen name="(app)" options={{gestureEnabled: false, headerShown: false}}/>
 					</Stack.Protected>
 				</Stack>

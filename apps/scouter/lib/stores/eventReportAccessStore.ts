@@ -1,8 +1,8 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {doc, type DocumentSnapshot, type DocumentData} from "firebase/firestore";
+import {doc} from "firebase/firestore";
 import {type Subscription} from "rxjs";
 import {db} from "@/lib/firebase/firestore";
-import {observeDoc} from "@/lib/utilities";
+import {observeCachedDoc, type CachedDoc} from "@/lib/firebase/scoutingCache";
 import userStore from "@/lib/stores/userStore";
 
 type EventAccess = {
@@ -13,6 +13,7 @@ class EventReportAccessStore {
 	isLoading: boolean = false;
 	access: EventAccess = {};
 	private subscriptions: Subscription[] = [];
+	private pending = new Set<string>();
 
 	constructor() {
 		makeObservable(this, {
@@ -28,15 +29,17 @@ class EventReportAccessStore {
 
 	reset() {
 		this.access = {};
+		this.pending.clear();
 		this.isLoading = false;
 	}
 
-	applyAccessDoc(eventId: string, snapshot: DocumentSnapshot<DocumentData>) {
+	applyAccessDoc(eventId: string, snapshot: CachedDoc) {
 		this.access = {
 			...this.access,
-			[eventId]: snapshot.exists() && snapshot.data().active === true,
+			[eventId]: snapshot.exists() && snapshot.data()?.active === true,
 		};
-		this.isLoading = false;
+		this.pending.delete(eventId);
+		this.isLoading = this.pending.size > 0;
 	}
 
 	subscribeForEvents(eventIds: string[]) {
@@ -48,14 +51,15 @@ class EventReportAccessStore {
 			return;
 		}
 
+		this.pending = new Set(eventIds);
 		this.isLoading = true;
 		this.access = {};
-		this.subscriptions = eventIds.map(eventId => observeDoc(doc(db, 'events', eventId, 'activeUsers', userId)).subscribe({
+		this.subscriptions = eventIds.map(eventId => observeCachedDoc(doc(db, 'events', eventId, 'activeUsers', userId), userId).subscribe({
 			next: snapshot => {
 				runInAction(() => this.applyAccessDoc(eventId, snapshot));
 			},
 			error: () => {
-				runInAction(() => this.applyAccessDoc(eventId, {exists: () => false} as DocumentSnapshot<DocumentData>));
+				runInAction(() => this.applyAccessDoc(eventId, {id: userId, exists: () => false, data: () => undefined}));
 			},
 		}));
 	}

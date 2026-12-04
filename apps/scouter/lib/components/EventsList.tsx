@@ -344,26 +344,26 @@ const Badge = styled.View<{status: EventStatus}>`
 	padding: 6px 10px;
 	border-radius: 999px;
     background: ${({status}) => {
-        switch (status) {
-            case "current":
-                return `${appColors.green500}18`;
-            case "upcoming":
-                return `${appColors.blue500}18`;
-            case "finished":
-                return `${appColors.grey500}10`;
-        }
-    }};
+		switch (status) {
+			case "current":
+				return `${appColors.green500}18`;
+			case "upcoming":
+				return `${appColors.blue500}18`;
+			case "finished":
+				return `${appColors.grey500}10`;
+		}
+	}};
 	border-width: 1px;
 	border-color: ${({status}) => {
-        switch (status) {
-            case "current":
-                return `${appColors.green500}35`;
-            case "upcoming":
-                return `${appColors.blue500}35`;
-            case "finished":
-                return `${appColors.grey500}18`;
-        }
-    }};
+		switch (status) {
+			case "current":
+				return `${appColors.green500}35`;
+			case "upcoming":
+				return `${appColors.blue500}35`;
+			case "finished":
+				return `${appColors.grey500}18`;
+		}
+	}};
 `;
 
 const BadgeText = styled.Text`

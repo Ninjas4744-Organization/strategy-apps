@@ -5,11 +5,12 @@ import Constants from "expo-constants";
 import {observer} from "mobx-react-lite";
 import messagingTokensStore from "@/lib/stores/messagingTokensStore";
 import userStore from "@/lib/stores/userStore";
+import {shouldUseFirebaseEmulator} from "@/lib/firebase/emulator";
 
 const NOTIFICATION_CHANNEL_ID = "messages";
 const NOTIFICATION_CHANNEL_NAME = "Queue alerts";
-const isAndroidExpoGo = Platform.OS === "android" && isRunningInExpoGo();
-const supportsNativeNotifications = Platform.OS !== "web" && !isAndroidExpoGo;
+// Do not request a real Expo push token in emulator tests or in Expo Go.
+const supportsNativeNotifications = Platform.OS !== "web" && !shouldUseFirebaseEmulator && !isRunningInExpoGo();
 type NotificationsModule = typeof import("expo-notifications");
 
 async function getNotifications() {
@@ -90,7 +91,7 @@ export const NotificationTokenRegistrar = observer(function NotificationTokenReg
 					shouldSetBadge: true,
 				}),
 			});
-		});
+		}).catch(error => console.warn("Could not initialize notifications", error));
 
 		return () => {
 			isMounted = false;

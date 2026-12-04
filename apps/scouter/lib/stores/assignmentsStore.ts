@@ -1,11 +1,12 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {collection, deleteDoc, doc, DocumentData, query, QueryDocumentSnapshot, serverTimestamp, setDoc, where} from "firebase/firestore";
+import {collection, deleteDoc, doc, query, serverTimestamp, setDoc, where} from "firebase/firestore";
 import {type Subscription} from "rxjs";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {db} from "@/lib/firebase/firestore";
 import {Assignment} from "@/lib/models/Assignment";
 import userStore from "@/lib/stores/userStore";
 import {observeCollection} from "@/lib/utilities";
+import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
 
 type Assignments = {
 	[assignmentId: string]: Assignment;
@@ -68,7 +69,7 @@ class AssignmentsStore {
 		this.subscribedEventId = null;
 	}
 
-	applyAssignments(eventId: string, docs: QueryDocumentSnapshot<DocumentData>[]) {
+	applyAssignments(eventId: string, docs: CachedCollectionDoc[]) {
 		const nextAssignments: Assignments = {};
 		for (const assignmentDoc of docs) {
 			const assignment = Assignment.fromMap(assignmentDoc.id, eventId, assignmentDoc.data());
@@ -140,7 +141,7 @@ class AssignmentsStore {
 			where('scouter_id', '==', scouterId),
 		);
 
-		this.subscription = observeCollection(assignmentsRef).subscribe({
+		this.subscription = observeCachedCollection(assignmentsRef, scouterId, `assignments:${eventId}`).subscribe({
 			next: assignments => {
 				console.log('[AssignmentsStore] subscribeForScouter:success', {
 					eventId,

@@ -1,17 +1,18 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
 import {auth, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInAnonymously, signOut as fbSignOut, deleteUser} from "../firebase/auth";
 import {User, UserCredential} from "firebase/auth";
-import {doc, DocumentData, DocumentSnapshot, getDoc} from "firebase/firestore";
+import {doc} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
 import {UserData} from "@/lib/interfaces/UserData";
 import {UserType} from "@/lib/interfaces/UserType";
 import {Subscription} from "rxjs";
-import {observeDoc} from "@/lib/utilities";
+import {observeCachedDoc, type CachedDoc} from "@/lib/firebase/scoutingCache";
 
 class UserStore {
 	user: User | null = null;
 	isLoading: boolean = true;
 	isProfileLoading: boolean = false;
+	isRegistering = false;
 
 	userData: UserData | null = null;
 	private subscription: Subscription | null = null;
@@ -22,6 +23,8 @@ class UserStore {
 			user: observable.ref,
 			isLoading: observable,
 			isProfileLoading: observable,
+			isRegistering: observable,
+			setRegistering: action.bound,
 			userData: observable.ref,
 			listenToAuthChanges: action.bound,
 			signUp: action.bound,
@@ -47,8 +50,13 @@ class UserStore {
 				}
 				this.user = u;
 				this.isLoading = false;
+				if (u && !u.isAnonymous && this.subscribedUserId !== u.uid) this.isProfileLoading = true;
 			});
 		});
+	}
+
+	setRegistering(value: boolean) {
+		this.isRegistering = value;
 	}
 
 	async signUp(email: string, password: string): Promise<UserCredential> {
@@ -63,6 +71,7 @@ class UserStore {
 			}
 			this.user = credential.user;
 			this.isLoading = false;
+			if (!credential.user.isAnonymous && this.subscribedUserId !== credential.user.uid) this.isProfileLoading = true;
 		});
 	}
 
@@ -74,6 +83,7 @@ class UserStore {
 			}
 			this.user = credential.user;
 			this.isLoading = false;
+			if (!credential.user.isAnonymous && this.subscribedUserId !== credential.user.uid) this.isProfileLoading = true;
 		});
 	}
 
@@ -115,25 +125,11 @@ class UserStore {
 
 		const userRef = doc(db, 'users', userId);
 
-		getDoc(userRef)
-			.then(user => runInAction(() => this.applyUserProfile(userId, user)))
-			.catch(error => {
-				console.error('Failed to load user profile', error);
-				runInAction(() => {
-					if (this.subscribedUserId !== userId) {
-						return;
-					}
-
-					this.userData = null;
-					this.isProfileLoading = false;
-				});
-			});
-
-		const $user = observeDoc(userRef);
+		const $user = observeCachedDoc(userRef, userId);
 
 		this.subscription = $user.subscribe({
 			next: user => {
-				runInAction(() => this.applyUserProfile(userId, user))
+				runInAction(() => this.applyUserProfile(userId, user));
 			},
 			error: error => {
 				console.error('Failed to load user profile', error);
@@ -146,10 +142,10 @@ class UserStore {
 					this.isProfileLoading = false;
 				});
 			},
-		})
+		});
 	}
 
-	applyUserProfile(userId: string, user: DocumentSnapshot<DocumentData>) {
+	applyUserProfile(userId: string, user: CachedDoc) {
 		if (this.subscribedUserId !== userId) {
 			return;
 		}

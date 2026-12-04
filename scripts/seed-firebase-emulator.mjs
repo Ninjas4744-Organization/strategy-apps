@@ -1,4 +1,6 @@
 import {initializeApp} from "firebase/app";
+import {initializeApp as initializeAdminApp, deleteApp as deleteAdminApp} from "firebase-admin/app";
+import {getFirestore as getAdminFirestore} from "firebase-admin/firestore";
 import {
 	connectAuthEmulator,
 	createUserWithEmailAndPassword,
@@ -17,6 +19,11 @@ const projectId = process.env.FIREBASE_PROJECT_ID || "scouting-app-3e18a";
 const host = process.env.FIREBASE_EMULATOR_HOST || "127.0.0.1";
 const firestorePort = Number(process.env.FIRESTORE_EMULATOR_PORT || 4744);
 const authPort = Number(process.env.FIREBASE_AUTH_EMULATOR_PORT || 9099);
+
+// Admin SDK must be explicitly connected to the same emulator as the client.
+process.env.FIRESTORE_EMULATOR_HOST = `${host}:${firestorePort}`;
+const adminApp = initializeAdminApp({projectId});
+const adminDb = getAdminFirestore(adminApp);
 
 const app = initializeApp({
 	apiKey: "demo-key",
@@ -343,28 +350,41 @@ async function upsertUser({email, password, profile}) {
 		credential = await signInWithEmailAndPassword(auth, email, password);
 	}
 
-	await setDoc(doc(db, "users", credential.user.uid), profile);
+	await adminDb.doc(`users/${credential.user.uid}`).set(profile);
 	return credential.user.uid;
 }
 
+const seededUsers = [];
 for (const user of users) {
 	const uid = await upsertUser(user);
+	seededUsers.push({...user, uid});
 	console.log(`Seeded auth user ${user.email} (${uid})`);
 }
 
 await signInWithEmailAndPassword(auth, users[0].email, users[0].password);
 
 await setDoc(doc(db, "registration_codes", "4744"), {
-	members_code: "NINJA-SCOUT",
-	admins_code: "NINJA-ADMIN",
+	members_code: "ninja-scout-NinjaScout",
+	admins_code: "ninja-scout-NinjaAdmin",
 });
 await setDoc(doc(db, "registration_codes", "1690"), {
-	members_code: "ORBIT-SCOUT",
-	admins_code: "ORBIT-ADMIN",
+	members_code: "ninja-scout-OrbitScout",
+	admins_code: "ninja-scout-OrbitAdmin",
 });
 
 for (const event of events) {
 	await setDoc(doc(db, "events", event.id), event.data);
+
+	// Seed the permissions required for a real scouting flow, not just admin analytics.
+	for (const user of seededUsers) {
+		if (!event.data.teams.includes(`frc${user.profile.team}`) || event.data.event_code === "demo") continue;
+		await setDoc(doc(db, "events", event.id, "activeUsers", user.uid), {
+			active: true,
+			team: user.profile.team,
+			user_name: user.profile.name,
+			user_type: user.profile.type,
+		});
+	}
 
 	for (const match of [...practiceMatchesForEvent(event), ...qualificationMatchesForEvent(event)]) {
 		await setDoc(doc(db, "events", event.id, "matches", match.id), match.data);
@@ -410,4 +430,6 @@ for (const user of users) {
 	console.log(`- ${user.email} / ${user.password} (${user.profile.type})`);
 }
 
+await adminDb.terminate();
+await deleteAdminApp(adminApp);
 process.exit(0);

@@ -147,18 +147,35 @@ service cloud.firestore {
 
 		// Allow only app admins to manage registration codes.
 		match /registration_codes/{teamId} {
-			allow read: if true;
-			allow write: if isAppAdmin();
+			allow get: if true; // Legacy enrollment lookup; administrators should migrate to server-side invite redemption.
+			allow list, write: if isAppAdmin();
 		}
 
 		match /nexusEventStates/{eventId} {
 			allow read, write: if isAppAdmin();
 		}
 
-    // Allow read/write access to users collection
+    // Existing role and team membership may only be changed by an app admin.
+    // Enrollment still uses the legacy client-side invite flow; migrate enrollment
+    // to a trusted verifier before relying on registration codes as a security boundary.
     match /users/{userId} {
-      allow read: if true;
-      allow write: if isNonAnonymous();
+      allow read: if isSignedIn();
+      allow create: if isAppAdmin() || (
+        isNonAnonymous()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['name', 'team', 'type'])
+        && request.resource.data.name is string
+        && request.resource.data.team is int
+        && request.resource.data.team > 0
+        && request.resource.data.type in ['scouter', 'team_admin']
+      );
+      allow update: if isAppAdmin() || (
+        isNonAnonymous()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+      );
+      allow delete: if isAppAdmin();
 
 			match /messagingTokens/{tokenId} {
 				allow read: if isSignedIn() && (request.auth.uid == userId || isAppAdmin());
@@ -250,12 +267,16 @@ service cloud.firestore {
 					// Allow subcollection access like /teams/{teamId}/games/{gameId}
 					match /games/{gameId} {
 						allow read: if true;
-						allow write: if canWriteReports(eventId);
+						allow create: if canWriteReports(eventId)
+							&& (isAppAdmin() || request.resource.data.scouter_id == request.auth.uid);
+						allow update, delete: if isAppAdmin() && isActiveEvent(eventId);
 					}
 
 					match /practiceGames/{gameId} {
 						allow read: if true;
-						allow write: if canWriteReports(eventId);
+						allow create: if canWriteReports(eventId)
+							&& (isAppAdmin() || request.resource.data.scouter_id == request.auth.uid);
+						allow update, delete: if isAppAdmin() && isActiveEvent(eventId);
 					}
 				}
       // Allow reading and writing to the "pit" collection

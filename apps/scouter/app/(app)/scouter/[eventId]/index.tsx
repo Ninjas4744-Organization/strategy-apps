@@ -1,10 +1,13 @@
+import {MatchDraftRecovery} from "@/lib/components/MatchDraftRecovery";
+import {PendingReports} from "@/lib/components/PendingReports";
 import {observer} from "mobx-react-lite";
 import {Card, CardSurface, FormDialog, Row, IconContainer, Icon, Title, FlexGrow, Subtitle, showSnackbar} from "@ninjas-strategy/ui";
 import {useCallback, useState} from "react";
 import gameStore, {MAX_QUALIFICATION_MATCH_NUMBER} from "@/lib/stores/gameStore";
 import eventsStore from "@/lib/stores/eventsStore";
-import {Href, useFocusEffect, useGlobalSearchParams, useRouter} from "expo-router";
+import {Href, useFocusEffect, useLocalSearchParams, useRouter} from "expo-router";
 import {ScrollView, TouchableOpacity} from "react-native";
+import {useIsFocused} from "expo-router/react-navigation";
 import {games} from "@ninjas-strategy/frc-games";
 import pitStore from "@/lib/stores/pitStore";
 import assignmentsStore from "@/lib/stores/assignmentsStore";
@@ -32,7 +35,8 @@ const scrollContentStyle = {paddingBottom: 24};
 
 export default observer(function ScouterIndex() {
 	const router = useRouter();
-	const {eventId: eventIdParam} = useGlobalSearchParams();
+	const isFocused = useIsFocused();
+	const {eventId: eventIdParam} = useLocalSearchParams();
 	const eventId = Array.isArray(eventIdParam) ? eventIdParam[0] : eventIdParam;
 	const {startGame} = gameStore;
 	const {startPit} = pitStore;
@@ -43,7 +47,7 @@ export default observer(function ScouterIndex() {
 	const event = eventId ? eventsStore.events[eventId] : undefined;
 	const hasTeams = !!event?.teams?.length;
 	const hasPitScouting = !!(event && games[event.year]?.pitScoutingAttributes);
-	const canSubmitReports = !!userStore.user?.isAnonymous || (event?.active !== false && eventActiveUsersStore.isCurrentUserActive);
+	const canSubmitReports = !!event && !!games[event.year] && (!!userStore.user?.isAnonymous || (event.active !== false && eventActiveUsersStore.isCurrentUserActive));
 	const hasQualificationSchedule = eventMatchesStore.qualificationMatchesList.length > 0;
 	const hasPracticeSchedule = eventMatchesStore.practiceMatchesList.length > 0;
 
@@ -63,6 +67,14 @@ export default observer(function ScouterIndex() {
 	}, [eventId]));
 
 	const showReportsUnavailable = () => {
+		if (event && !games[event.year]) {
+			showSnackbar('Scouting for this game year is not configured.');
+			return;
+		}
+		if (eventActiveUsersStore.isLoading) {
+			showSnackbar('Checking your event access…');
+			return;
+		}
 		if (event?.active === false) {
 			showSnackbar('This event is closed for new reports.');
 			return;
@@ -73,36 +85,36 @@ export default observer(function ScouterIndex() {
 		}
 	};
 
-	const scoutGame = (data: GameInputFormData, matchType: "qualification" | "practice" = "qualification") => {
+	const scoutGame = async (data: GameInputFormData, matchType: "qualification" | "practice" = "qualification") => {
 		if (!eventId || eventId === 'undefined' || !event)
-			return;
+			return false;
 		if (!canSubmitReports) {
 			showReportsUnavailable();
-			return;
+			return false;
 		}
 		if (!hasTeams) {
 			showSnackbar('This event does not have teams loaded yet.');
-			return;
+			return false;
 		}
 
 		const teamNumber = normalizeNumberInput(data.teamNumber);
 		const gameNumber = normalizeNumberInput(data.gameNumber);
 		if (!isPositiveInteger(teamNumber) || !isEventTeam(teamNumber, event.teams)) {
 			showSnackbar('Choose a valid team from this event.');
-			return;
+			return false;
 		}
 		if (!isPositiveInteger(gameNumber) || gameNumber > MAX_QUALIFICATION_MATCH_NUMBER) {
 			showSnackbar('Enter a valid qualification match number.');
-			return;
+			return false;
 		}
 
-		startGame(teamNumber.toString(), gameNumber.toString(), event.year, matchType);
+		if (!await startGame(eventId, teamNumber.toString(), gameNumber.toString(), event.year, matchType)) return false;
 		setShowGameDialog(false);
 		setShowPracticeDialog(false);
 		router.push(`/scouter/${eventId}/game/0`);
 	};
 
-	const scoutAssignedGame = (teamNumber: string, gameNumber: string, matchType: "qualification" | "practice" = "qualification") => {
+	const scoutAssignedGame = async (teamNumber: string, gameNumber: string, matchType: "qualification" | "practice" = "qualification") => {
 		if (!eventId || eventId === 'undefined' || !event || !gameNumber)
 			return;
 		if (!canSubmitReports) {
@@ -110,7 +122,11 @@ export default observer(function ScouterIndex() {
 			return;
 		}
 
-		startGame(teamNumber, gameNumber, event.year, matchType);
+		if (!isPositiveInteger(Number(teamNumber)) || !isEventTeam(Number(teamNumber), event.teams) || !isPositiveInteger(Number(gameNumber)) || Number(gameNumber) > MAX_QUALIFICATION_MATCH_NUMBER) {
+			showSnackbar('This assignment has invalid team or match data.');
+			return;
+		}
+		if (!await startGame(eventId, String(Number(teamNumber)), String(Number(gameNumber)), event.year, matchType)) return false;
 		router.push(`/scouter/${eventId}/game/0`);
 	};
 
@@ -161,38 +177,40 @@ export default observer(function ScouterIndex() {
 
 	const scoutPit = (data: PitInputFormData) => {
 		if (!eventId || eventId === 'undefined' || !event)
-			return;
+			return false;
 		if (!canSubmitReports) {
 			showReportsUnavailable();
-			return;
+			return false;
 		}
 		if (!hasTeams) {
 			showSnackbar('This event does not have teams loaded yet.');
-			return;
+			return false;
 		}
 
 		const teamNumber = normalizeNumberInput(data.teamNumber);
 		if (!isPositiveInteger(teamNumber) || !isEventTeam(teamNumber, event.teams)) {
 			showSnackbar('Choose a valid team from this event.');
-			return;
+			return false;
 		}
 
 		setShowPitDialog(false);
-		startPit(event.year);
+		startPit(event.year, eventId, String(teamNumber));
 		router.push(`/scouter/${eventId}/pit/${teamNumber}` as Href);
 	};
 
 	return <>
 		<ScrollView contentContainerStyle={scrollContentStyle}>
-			{!canSubmitReports && (
+			<PendingReports />
+			{eventId && <MatchDraftRecovery eventId={eventId} />}
+			{isFocused && !canSubmitReports && (
 				<MessageCard>
 					<Row>
 						<IconContainer>
 							<Icon name={event?.active === false ? "lock" : "person-off"} size={28} />
 						</IconContainer>
 						<AssignmentText>
-							<Title>{event?.active === false ? "Reports closed" : "You are inactive for this event"}</Title>
-							<Subtitle>{event?.active === false ? "Admins can still review stats, but new reports are disabled." : "Ask your team admin to activate you before scouting this event."}</Subtitle>
+							<Title>{eventActiveUsersStore.isLoading ? "Checking event access" : event && !games[event.year] ? "Unsupported game year" : event?.active === false ? "Reports closed" : "You are inactive for this event"}</Title>
+							<Subtitle>{eventActiveUsersStore.isLoading ? "Please wait while access is checked." : event && !games[event.year] ? "This event does not have a configured game form." : event?.active === false ? "Admins can still review stats, but new reports are disabled." : "Ask your team admin to activate you before scouting this event."}</Subtitle>
 						</AssignmentText>
 					</Row>
 				</MessageCard>

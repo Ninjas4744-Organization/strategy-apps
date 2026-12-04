@@ -4,7 +4,6 @@ import styled from "styled-components/native";
 import {doc, getDoc} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
 import {useRouter} from "expo-router";
-import {useDebounce} from "@/lib/hooks/debounce";
 import {z, ZodError} from "zod";
 import * as Clipboard from "expo-clipboard";
 import {UserType} from "@/lib/interfaces/UserType";
@@ -27,13 +26,18 @@ export default function EnterCodePage() {
 	const [loading, setLoading] = useState(false);
 	const router = useRouter();
 
-	const debouncedTeam = useDebounce(teamNumber, 250);
-
 	const handleContinue = async () => {
 		try {
+			if (loading) return;
 			setLoading(true);
+			const team = Number(teamNumber.trim());
+			if (!Number.isInteger(team) || team <= 0 || team > 20000) {
+				showSnackbar('Enter a valid team number.');
+				return;
+			}
+			const code = registrationCode.trim();
 			try {
-				registrationCodeSchema.parse(registrationCode);
+				registrationCodeSchema.parse(code);
 			} catch (err) {
 				if (err instanceof ZodError) {
 					showSnackbar(err.errors[0].message);
@@ -41,7 +45,7 @@ export default function EnterCodePage() {
 				}
 			}
 
-			const ref = doc(db, "registration_codes", debouncedTeam);
+			const ref = doc(db, "registration_codes", String(team));
 			const snap = await getDoc(ref);
 			if (!snap.exists()) {
 				showSnackbar("Team not found");
@@ -50,9 +54,9 @@ export default function EnterCodePage() {
 			const data = snap.data();
 			let userType: UserType;
 
-			if (registrationCode === data.members_code) {
+			if (code === data.members_code) {
 				userType = UserType.SCOUTER;
-			} else if (registrationCode === data.admins_code) {
+			} else if (code === data.admins_code) {
 				userType = UserType.TEAM_ADMIN;
 			} else {
 				showSnackbar("Invalid registration code");
@@ -61,7 +65,7 @@ export default function EnterCodePage() {
 
 			router.push({
 				pathname: "/register/details",
-				params: {teamNumber, userType},
+				params: {teamNumber: String(team), userType},
 			});
 		} catch (e) {
 			console.error(e);

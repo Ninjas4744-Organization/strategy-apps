@@ -1,12 +1,12 @@
 import {Redirect, Stack} from 'expo-router';
-import {StackWrapper} from "@ninjas-strategy/ui";
+import {BeautifulButton, CardSurface, Loading, StackWrapper, Subtitle, Title} from "@ninjas-strategy/ui";
 import {observer} from "mobx-react-lite";
 import {useEffect} from "react";
 import userStore from "@/lib/stores/userStore";
 import {NotificationTokenRegistrar} from "@/lib/components/NotificationTokenRegistrar";
 
 export default observer(function AppLayout() {
-	const {subscribe, unsubscribe, user, isLoading} = userStore;
+	const {subscribe, unsubscribe, user, isLoading, isProfileLoading, userData, signOut} = userStore;
 
 	useEffect(() => {
 		subscribe();
@@ -14,11 +14,25 @@ export default observer(function AppLayout() {
 	}, [subscribe, unsubscribe, user?.uid]);
 
 	if (isLoading) {
-		return null;
+		return <Loading />;
 	}
 
 	if (!user) {
 		return <Redirect href="/" />;
+	}
+
+	if (!user.isAnonymous && !userData) {
+		if (isProfileLoading) return <Loading />;
+		return <StackWrapper>
+			<CardSurface style={{margin: 16, padding: 20, gap: 12}}>
+				<Title>Profile unavailable</Title>
+				<Subtitle>Connect to the internet and retry. If this is a new account, ask your team admin to finish registration.</Subtitle>
+				<BeautifulButton label="Retry profile" icon="refresh" onPress={subscribe} />
+				<BeautifulButton label="Sign out" icon="logout" onPress={() => {
+					void signOut();
+				}} />
+			</CardSurface>
+		</StackWrapper>;
 	}
 
 	return (

@@ -1,5 +1,6 @@
+import {usePreventDraftLoss} from "@/lib/hooks/preventDraftLoss";
 import {useEffect} from "react";
-import {Stack, useGlobalSearchParams, useRouter} from "expo-router";
+import {Stack, useLocalSearchParams, useRouter} from "expo-router";
 import {observer} from "mobx-react-lite";
 import {games} from "@ninjas-strategy/frc-games";
 import {BeautifulButton, BodyScroll, BottomSafeArea, Loading, Title, CardSurface} from "@ninjas-strategy/ui";
@@ -16,19 +17,21 @@ const MessageCard = styled(CardSurface)`
 
 export default observer(function AdminPitReportScreen() {
 	const router = useRouter();
-	const {eventId: eventIdParam, teamNum: teamNumParam} = useGlobalSearchParams();
+	const {eventId: eventIdParam, teamNum: teamNumParam} = useLocalSearchParams();
 	const eventId = Array.isArray(eventIdParam) ? eventIdParam[0] : eventIdParam;
 	const teamNum = Array.isArray(teamNumParam) ? teamNumParam[0] : teamNumParam;
 	const event = eventId ? eventsStore.events[eventId] : undefined;
-	const game = event ? games[event.year] : undefined;
-	const {data, updateValue, isLoading} = pitStore;
+	const year = event?.year;
+	const game = year ? games[year] : undefined;
+	const {data, updateValue, isLoading, isSubmitting, loadError, hasDraft} = pitStore;
 
 	useEffect(() => {
-		if (!eventId || !teamNum || !event)
+		if (!eventId || !teamNum || !year)
 			return;
 
-		pitStore.loadFromFirebase(teamNum, eventId, event.year);
-	}, [eventId, event, teamNum]);
+		pitStore.loadFromFirebase(teamNum, eventId, year);
+	}, [eventId, year, teamNum]);
+	usePreventDraftLoss(!isLoading && (hasDraft || isSubmitting), () => pitStore.hasDraft, () => pitStore.reset(), () => pitStore.isSubmitting);
 
 	if (!eventId || !teamNum || !event || !game) {
 		return <>
@@ -46,6 +49,13 @@ export default observer(function AdminPitReportScreen() {
 		</>;
 	}
 
+	if (loadError) {
+		return <MessageCard>
+			<Title>{loadError}</Title>
+			<BeautifulButton label="Retry" icon="refresh" onPress={() => pitStore.loadFromFirebase(teamNum, eventId, event.year)} />
+		</MessageCard>;
+	}
+
 	if (!game.pitScoutingAttributes) {
 		return <>
 			<Stack.Screen options={{title: `Team ${teamNum} Pit`}} />
@@ -55,12 +65,13 @@ export default observer(function AdminPitReportScreen() {
 		</>;
 	}
 
-	return <KeyboardAwareScrollView ScrollViewComponent={BodyScroll} bottomOffset={60}>
+	return <KeyboardAwareScrollView ScrollViewComponent={BodyScroll} bottomOffset={60} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 		<Stack.Screen options={{title: `Team ${teamNum} Pit`}} />
 		<PitForm {...game} data={data} setData={updateValue} />
 		<BottomSafeArea>
 			<BeautifulButton
-				label="Save pit report"
+				label={isSubmitting ? "Saving report…" : "Save pit report"}
+				disabled={isSubmitting}
 				icon="cloud-upload"
 				onPress={() => pitStore.submitToFirebase(teamNum, eventId).then(sent => sent && router.back())} />
 		</BottomSafeArea>
