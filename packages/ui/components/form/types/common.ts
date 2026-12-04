@@ -1,5 +1,5 @@
 import type { FieldValues, Path, RegisterOptions, UseFormReturn } from "react-hook-form";
-import type {MaterialIcon} from "@/interfaces/MaterialIcon.ts";
+import type {MaterialIcon} from "../../../interfaces/MaterialIcon";
 
 export type FieldType =
 	| "text"

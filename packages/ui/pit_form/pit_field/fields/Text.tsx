@@ -1,5 +1,5 @@
-import {BasicInput} from "../../../components/BasicInput.tsx";
-import {Subtitle} from "../../../styles";
+import {BasicInput} from "../../../components/BasicInput";
+import {Subtitle} from "../../../styles/Text";
 
 interface TextFieldProps {
 	value: string;
@@ -12,7 +12,7 @@ export const TextField = ({value, onChange, title, description}: TextFieldProps)
 	return (
 		<>
 			<Subtitle>{title}</Subtitle>
-			<BasicInput value={value} onChangeText={onChange} label={description} multiline={true} numberOfLines={4} />
+			<BasicInput accessibilityLabel={title} value={value} onChangeText={onChange} label={description} multiline={true} numberOfLines={4} />
 		</>
 	);
-}
+};

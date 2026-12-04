@@ -1,6 +1,7 @@
 import styled from "styled-components/native";
-import {Icon, Subtitle} from "../../..";
-import {appColors} from "../../../styles";
+import {Icon} from "../../../components/Icon";
+import {Subtitle} from "../../../styles/Text";
+import {appColors} from "../../../styles/theme";
 import {observer} from "mobx-react-lite";
 
 type CounterProps = {
@@ -88,11 +89,11 @@ export const CounterValue = observer(({color, title, value, onChange}: CounterVa
 	return <CounterValueContainer color={color}>
 		<Subtitle>{title}</Subtitle>
 		<CountersContainer>
-			<CounterButton onPress={() => onChange(value - 1)} disabled={value === 0}>
+			<CounterButton accessibilityRole="button" accessibilityLabel={`Decrease ${title}`} onPress={() => onChange(Math.max(0, value - 1))} disabled={value <= 0}>
 				<Icon name="remove" />
 			</CounterButton>
 			<Subtitle>{value}</Subtitle>
-			<CounterButton onPress={() => onChange(value + 1)}>
+			<CounterButton accessibilityRole="button" accessibilityLabel={`Increase ${title}`} onPress={() => onChange(value + 1)}>
 				<Icon name="add" />
 			</CounterButton>
 		</CountersContainer>

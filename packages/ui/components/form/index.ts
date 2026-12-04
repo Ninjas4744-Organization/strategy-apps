@@ -1,1 +1,1 @@
-export * from './FormDialog.tsx';
+export * from './FormDialog';

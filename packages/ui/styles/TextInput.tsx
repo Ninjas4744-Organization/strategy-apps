@@ -61,7 +61,7 @@ const Label = styled(Animated.Text)`
 `;
 
 const StyledInput = styled(NativeTextInput)<{$hasLabel: boolean; $multiline?: boolean}>`
-	min-height: ${({$multiline}) => $multiline ? "86px" : "28px"};
+	min-height: ${({$multiline}) => $multiline ? "86px" : "42px"};
 	padding: ${({$hasLabel, $multiline}) => {
 		if (!$hasLabel) return "0";
 		return $multiline ? "18px 0 0" : "16px 0 0";
@@ -155,7 +155,7 @@ export const TextInput = ({
 		<Container $disabled={disabled} style={[containerStyle, style]}>
 			{renderSlot(left)}
 			<InputStack pointerEvents={disabled ? "none" : "auto"}>
-				{label ? <Label style={labelStyle}>{label}</Label> : null}
+				{label ? <Label pointerEvents="none" style={labelStyle}>{label}</Label> : null}
 				<StyledInput
 					{...props}
 					$hasLabel={!!label}

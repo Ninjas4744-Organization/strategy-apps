@@ -1,7 +1,7 @@
 import {BottomSheet as ExpoBottomSheet, RNHostView} from "@expo/ui";
 import type {SnapPoint} from "@expo/ui";
-import type {ReactNode} from "react";
-import {Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, useWindowDimensions} from "react-native";
+import {useState, type ReactNode} from "react";
+import {Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import styled from "styled-components/native";
 import {IconButton} from "./IconButton";
@@ -58,8 +58,7 @@ const AndroidBackdrop = styled(Pressable)`
 `;
 
 const AndroidPanel = styled.View`
-	max-height: 92%;
-	border-top-left-radius: 24px;
+		border-top-left-radius: 24px;
 	border-top-right-radius: 24px;
 	background-color: ${({theme}) => theme.surface};
 	overflow: hidden;
@@ -82,7 +81,8 @@ export function BottomSheet({
 	testID,
 	title,
 }: BottomSheetProps) {
-	const {width: windowWidth} = useWindowDimensions();
+	const {width: windowWidth, height: windowHeight} = useWindowDimensions();
+	const [availableHeight, setAvailableHeight] = useState(windowHeight);
 	const insets = useSafeAreaInsets();
 	const screenWidth = Dimensions.get("screen").width;
 	const defaultWidth = Platform.OS === "web" ? windowWidth : Math.max(windowWidth, screenWidth);
@@ -97,23 +97,25 @@ export function BottomSheet({
 				onRequestClose={onDismiss}
 				statusBarTranslucent
 				testID={testID}>
-				<KeyboardAvoidingView behavior="height" style={{flex: 1}}>
+				<KeyboardAvoidingView behavior="height" style={{flex: 1}} onLayout={event => setAvailableHeight(event.nativeEvent.layout.height)}>
 					<AndroidBackdrop onPress={onDismiss}>
 						<Pressable onPress={event => event.stopPropagation()}>
-							<AndroidPanel>
-								<AndroidPanelInner style={{width: sheetWidth}}>
-									<SheetContent $bottomInset={insets.bottom} style={{width: sheetWidth}}>
-										<SheetHeader>
-											<SheetTitle>{title}</SheetTitle>
-											<IconButton
-												icon="x"
-												onPress={onClosePress ?? onDismiss}
-												accessibilityLabel={closeAccessibilityLabel ?? `Close ${title}`}
-											/>
-										</SheetHeader>
-										{children}
-									</SheetContent>
-								</AndroidPanelInner>
+							<AndroidPanel style={{maxHeight: Math.max(180, availableHeight * 0.92)}}>
+								<ScrollView style={{flexGrow: 0}} keyboardShouldPersistTaps="handled" bounces={false}>
+									<AndroidPanelInner style={{width: sheetWidth}}>
+										<SheetContent $bottomInset={insets.bottom} style={{width: sheetWidth}}>
+											<SheetHeader>
+												<SheetTitle>{title}</SheetTitle>
+												<IconButton
+													icon="x"
+													onPress={onClosePress ?? onDismiss}
+													accessibilityLabel={closeAccessibilityLabel ?? `Close ${title}`}
+												/>
+											</SheetHeader>
+											{children}
+										</SheetContent>
+									</AndroidPanelInner>
+								</ScrollView>
 							</AndroidPanel>
 						</Pressable>
 					</AndroidBackdrop>
@@ -127,7 +129,7 @@ export function BottomSheet({
 			isPresented={isPresented}
 			onDismiss={onDismiss}
 			showDragIndicator={showDragIndicator}
-			snapPoints={snapPoints ?? (Platform.OS === "android" ? ["full"] : undefined)}
+			snapPoints={snapPoints}
 			testID={testID}>
 			<RNHostView matchContents={matchContents} style={{width: sheetWidth}}>
 				<SheetContent $bottomInset={insets.bottom} style={{width: sheetWidth}}>

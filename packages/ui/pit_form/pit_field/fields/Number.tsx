@@ -1,5 +1,5 @@
-import {BasicInput} from "../../../components/BasicInput.tsx";
-import {Subtitle} from "../../../styles";
+import {BasicInput} from "../../../components/BasicInput";
+import {Subtitle} from "../../../styles/Text";
 
 interface NumberFieldProps {
 	value: string;
@@ -12,7 +12,7 @@ export const NumberField = ({value, onChange, title, description}: NumberFieldPr
 	return (
 		<>
 			<Subtitle>{title}</Subtitle>
-			<BasicInput value={value} onChangeText={onChange} label={description} keyboardType="numeric" />
+			<BasicInput accessibilityLabel={title} value={value} onChangeText={onChange} label={description} keyboardType="numeric" selectTextOnFocus />
 		</>
 	);
-}
+};

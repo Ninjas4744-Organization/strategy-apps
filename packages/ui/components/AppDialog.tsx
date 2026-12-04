@@ -1,12 +1,12 @@
 import {action, makeObservable, observable} from "mobx";
 import {Dialog} from "./Dialog";
 import {observer} from "mobx-react-lite";
-import type {MaterialIcon} from "@/interfaces/MaterialIcon.ts";
+import type {MaterialIcon} from "../interfaces/MaterialIcon";
 
 class DialogStore {
 	visible: boolean = false;
 	icon: MaterialIcon | undefined = undefined;
-	title: string = ''
+	title: string = '';
 	content: React.ReactNode = null;
 	buttons: React.ReactNode = null;
 
@@ -44,8 +44,8 @@ export const AppDialog = observer(() => {
 
 export const openDialog = (title: string, content: React.ReactNode, icon?: MaterialIcon, buttons: React.ReactNode = null) => {
 	dialog.open(title, content, icon, buttons);
-}
+};
 
 export const closeDialog = () => {
 	dialog.close();
-}
+};

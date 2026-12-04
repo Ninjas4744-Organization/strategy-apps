@@ -8,7 +8,8 @@ export class Game {
 			for (const id in section.fields) {
 				Object.defineProperty(this, id, {
 					get(): number {
-						return section.fields[id]?.getScore(data) ?? 0;
+						const score = Number(section.fields[id]?.getScore(data));
+						return Number.isFinite(score) ? score : 0;
 					},
 					configurable: true
 				});

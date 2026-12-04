@@ -1,15 +1,15 @@
 import {type FieldValues, useForm} from "react-hook-form";
 import {Dialog} from "../Dialog";
-import {FormInline} from "./FormInline.tsx";
+import {FormInline} from "./FormInline";
 import type {Field} from "./types/fields.ts";
-import {useEffect} from "react";
+import {Keyboard} from "react-native";
 import styled from "styled-components/native";
 
 type FormDialogProps<TValues extends FieldValues> = {
 	visible: boolean;
 	onDismiss: () => void;
 	title: string;
-	onSubmit: (data: TValues) => void;
+	onSubmit: (data: TValues) => boolean | void | Promise<boolean | void>;
 	defaultValues?: Partial<TValues>;
 	fields: Field<TValues>[];
 }
@@ -19,14 +19,14 @@ export function FormDialog<T extends FieldValues>({fields, visible, onDismiss, t
 		defaultValues: defaultValues as any,
 		mode: "onSubmit",
 	});
-	const {reset, handleSubmit, formState: {isSubmitSuccessful}} = form;
-
-	useEffect(() => {
-		if (isSubmitSuccessful) {
-			reset();
-			onDismiss();
-		}
-	}, [isSubmitSuccessful, reset]);
+	const {reset, handleSubmit, formState: {isSubmitting}} = form;
+	const submit = handleSubmit(async data => {
+		const result = await onSubmit(data);
+		if (result === false) return;
+		Keyboard.dismiss();
+		reset();
+		onDismiss();
+	});
 
 	return (
 		<Dialog
@@ -34,8 +34,8 @@ export function FormDialog<T extends FieldValues>({fields, visible, onDismiss, t
 			onDismiss={() => (reset(), onDismiss())}
 			title={title}
 			content={<FormInline form={form} fields={fields} />}
-			actions={<SubmitButton onPress={handleSubmit(onSubmit)}><SubmitText>Submit</SubmitText></SubmitButton>} />
-	)
+			actions={<SubmitButton onPress={submit} disabled={isSubmitting} accessibilityRole="button" accessibilityState={{disabled: isSubmitting}}><SubmitText>Submit</SubmitText></SubmitButton>} />
+	);
 }
 
 const SubmitButton = styled.Pressable`

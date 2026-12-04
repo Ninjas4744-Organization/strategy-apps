@@ -31,4 +31,4 @@ const HeaderButton = ({onPress, icon}: HeaderButtonProps) => {
 	return <Button onPress={onPress}>
 		<Icon name={icon} />
 	</Button>;
-}
+};

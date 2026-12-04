@@ -8,10 +8,10 @@ type PitFormProps = FRCGame & {
 	setData: (key: string, value: any) => void;
 };
 
-const FormContainer = styled.View<{ color: string }>`
+const FormContainer = styled.View`
 	margin: 16px;
 	padding: 20px;
-	background-color: ${props => props.color}20;
+	background-color: ${props => props.theme.card};
 	gap: 16px;
 	border-radius: 16px;
 	display: flex;

@@ -1,5 +1,6 @@
 import styled from "styled-components/native";
-import {Icon, Subtitle} from "../../..";
+import {Icon} from "../../../components/Icon";
+import {Subtitle} from "../../../styles/Text";
 
 type AdderProps = {
 	title: string;
@@ -31,6 +32,7 @@ const AdderHeader = styled.View`
 const AdderValuesRow = styled.View`
 	display: flex;
 	flex-direction: row;
+	flex-wrap: wrap;
 `;
 
 const AdderValueButton = styled.TouchableOpacity`
@@ -46,14 +48,17 @@ export const Adder = ({title, color, value, onChange, values}: AdderProps) => {
 		<AdderContainer $themeColor={color}>
 			<AdderHeader>
 				<Icon name="star" color={color} size={24} />
-				<Subtitle>{title}</Subtitle>
+				<Subtitle>{title}: {Number(value) || 0}</Subtitle>
 			</AdderHeader>
 			<AdderValuesRow>
 				{values.map((val, index) => (
-					<AdderValueButton key={index} onPress={() => onChange(value + val)}>
+					<AdderValueButton key={index} onPress={() => onChange((Number(value) || 0) + val)}>
 						<Subtitle>+{val}</Subtitle>
 					</AdderValueButton>
 				))}
+				<AdderValueButton onPress={() => onChange(Math.max(0, (Number(value) || 0) - 1))}>
+					<Subtitle>-1</Subtitle>
+				</AdderValueButton>
 			</AdderValuesRow>
 		</AdderContainer>
 	);

@@ -1,5 +1,5 @@
 import styled from "styled-components/native";
-import type {MaterialIcon} from "@/interfaces/MaterialIcon";
+import type {MaterialIcon} from "../interfaces/MaterialIcon";
 import {Icon} from "./Icon";
 import {BottomSheet} from "./BottomSheet";
 
@@ -12,8 +12,7 @@ type DialogProps = {
 	actions?: React.ReactNode;
 };
 
-export const Dialog = ({visible, onDismiss, icon, title, content, actions}: DialogProps) =>
-{
+export const Dialog = ({visible, onDismiss, icon, title, content, actions}: DialogProps) => {
 	return <BottomSheet
 		isPresented={visible}
 		onDismiss={onDismiss}

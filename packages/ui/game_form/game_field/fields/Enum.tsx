@@ -1,4 +1,4 @@
-import {Subtitle} from "../../..";
+import {Subtitle} from "../../../styles/Text";
 import styled from "styled-components/native";
 import {observer} from "mobx-react-lite";
 import {Radio} from "../../../components/Radio";

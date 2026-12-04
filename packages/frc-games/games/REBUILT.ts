@@ -10,9 +10,12 @@ enum TraversalLevel {
 
 const calculateBatchScore = (game: Record<string, any>, field: string) => {
 	let score = 0;
-	const maxBallCapacity = game.max_ball_capacity || 0;
-	for (const batch of game[field] || []) {
-		score += ((maxBallCapacity * batch?.shotPct / 100) - batch?.missCount);
+	const maxBallCapacity = Number(game.max_ball_capacity) || 0;
+	for (const batch of Array.isArray(game[field]) ? game[field] : []) {
+		const pct = Number(batch?.shotPct);
+		const misses = Number(batch?.missCount);
+		if (!Number.isFinite(pct) || !Number.isFinite(misses)) continue;
+		score += Math.max(0, Math.max(0, maxBallCapacity) * Math.max(0, Math.min(100, pct)) / 100 - Math.max(0, misses));
 	}
 	return score;
 };
@@ -146,7 +149,7 @@ export const REBUILT: FRCGame = {
 					values: TraversalLevel,
 					defaultValue: TraversalLevel.NONE,
 					getScore: (game) => {
-						switch (game.cage_level as TraversalLevel) {
+						switch ((game.traversal_level ?? game.cage_level) as TraversalLevel) {
 							case TraversalLevel.L1:
 								return 10;
 							case TraversalLevel.L2:
@@ -170,7 +173,7 @@ export const REBUILT: FRCGame = {
 			sections: () => ['auto_fuel', 'auto_traversal']
 		},
 		{
-			title: 'Tranision shift',
+			title: 'Transition shift',
 			description: 'Both hubs are active',
 			icon: 'sync-alt',
 			phase: 'teleop',
@@ -208,7 +211,7 @@ export const REBUILT: FRCGame = {
 			title: 'Endgame',
 			description: 'Climb to the top',
 			icon: 'sports-motorsports',
-			phase: 'teleop',
+			phase: 'endgame',
 			sections: () => ['endgame_fuel_scoring', 'endgame_fuel_passing', 'traversal'],
 		}
 	],
@@ -303,7 +306,7 @@ export const REBUILT: FRCGame = {
 	},
 	fieldCalculations: {
 		fuelScore: ['autonomous_fuel_scored', 'teleop_fuel_scored', 'endgame_fuel_scored'],
-		traversalScore: ['autonomous_climb', 'traversal'],
+		traversalScore: ['autonomous_climb', 'traversal_level'],
 	},
 	amountCalculations: {
 		fuelPassed: ['autonomous_fuel_passed', 'teleop_fuel_passed', 'endgame_fuel_passed'],
@@ -313,7 +316,7 @@ export const REBUILT: FRCGame = {
 	totalCalculations: {
 		autonomousScore: ['autonomous_fuel_scored', 'autonomous_climb'],
 		teleopScore: ['teleop_fuel_scored'],
-		endgameScore: ['endgame_fuel_scored', 'traversal'],
+		endgameScore: ['endgame_fuel_scored', 'traversal_level'],
 	},
 	totalScore: ['autonomousScore', 'teleopScore', 'endgameScore'],
 	mainPageSections: [
@@ -394,7 +397,7 @@ export const REBUILT: FRCGame = {
 					color: MD2Colors.blue500,
 					val: (team) => {
 						const totalLevels = team.games.reduce((sum, game) => {
-							switch (game['traversal_level']) {
+							switch (game.getValue('traversal_level')) {
 								case TraversalLevel.L1:
 									return sum + 1;
 								case TraversalLevel.L2:
@@ -405,11 +408,11 @@ export const REBUILT: FRCGame = {
 									return sum;
 							}
 						}, 0);
-						return (totalLevels / team.games.length).toFixed(1);
+						return (team.games.length ? totalLevels / team.games.length : 0).toFixed(1);
 					},
 					numericVal: team => {
 						const totalLevels = team.games.reduce((sum, game) => {
-							switch (game['traversal_level']) {
+							switch (game.getValue('traversal_level')) {
 								case TraversalLevel.L1:
 									return sum + 1;
 								case TraversalLevel.L2:
@@ -420,7 +423,7 @@ export const REBUILT: FRCGame = {
 									return sum;
 							}
 						}, 0);
-						return totalLevels / team.games.length;
+						return team.games.length ? totalLevels / team.games.length : 0;
 					}
 				}
 			],
@@ -449,7 +452,12 @@ export const REBUILT: FRCGame = {
 			color: MD2Colors.blue500,
 		},
 	],
-	scoreSummary: [],
+	scoreSummary: [
+		{label: () => 'Total', val: game => game.totalScore.toFixed(1), color: MD2Colors.amber500},
+		{label: () => 'Autonomous', val: game => game.autonomousScore.toFixed(1), color: MD2Colors.orange500},
+		{label: () => 'Teleop', val: game => game.teleopScore.toFixed(1), color: MD2Colors.green500},
+		{label: () => 'Endgame', val: game => game.endgameScore.toFixed(1), color: MD2Colors.blue500},
+	],
 	gameDetailedBreakdowns: [],
 	teamDetailedBreakdowns: [],
 };

@@ -1,4 +1,4 @@
-import {Subtitle} from "../../..";
+import {Subtitle} from "../../../styles/Text";
 import styled from "styled-components/native";
 import {observer} from "mobx-react-lite";
 import {Radio} from "../../../components/Radio";
@@ -28,9 +28,9 @@ export const Enum = observer(({value, onChange, values, title}: EnumProps) => {
 		<>
 			<Subtitle>{title}</Subtitle>
 			{Object.values(values || {}).map(key => <ValueContainer key={key} isSelected={value === key} onPress={() => onChange(key)}>
-					<Radio selected={value === key} />
-					<Subtitle>{key}</Subtitle>
-				</ValueContainer>)}
+				<Radio selected={value === key} />
+				<Subtitle>{key}</Subtitle>
+			</ValueContainer>)}
 		</>
 	);
 });

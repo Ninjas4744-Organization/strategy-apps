@@ -160,6 +160,7 @@ export const Crescendo: FRCGame = {
 	},
 
 	totalScore: ["autonomousScore", "teleopScore", "endgameScore"],
+	mainPageSections: [],
 	insights: [
 		{
 			check: game =>

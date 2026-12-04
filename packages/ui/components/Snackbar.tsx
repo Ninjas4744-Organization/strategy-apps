@@ -50,7 +50,7 @@ class SnackbarStore {
 	}
 }
 
-const snackbar = new SnackbarStore()
+const snackbar = new SnackbarStore();
 
 export const Snackbar = observer(() => {
 	const {visible, hide, title, action} = snackbar;

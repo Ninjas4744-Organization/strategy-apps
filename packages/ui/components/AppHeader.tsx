@@ -38,4 +38,4 @@ export const AppHeader = ({icon, title, description}: AppHeaderProps) => {
 			<Description>{description}</Description>
 		</HeaderContainer>
 	);
-}
+};

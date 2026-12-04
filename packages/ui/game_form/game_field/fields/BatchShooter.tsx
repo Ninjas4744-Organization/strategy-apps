@@ -2,15 +2,12 @@ import React from "react";
 import {View} from "react-native";
 import styled from "styled-components/native";
 import {CounterValue} from "./Couter";
-import {Icon, Text} from "../../..";
+import {Icon} from "../../../components/Icon";
+import {Text} from "../../../styles/Text";
 import Animated, {LinearTransition} from "react-native-reanimated";
 
-export type ShooterBatch = {
-	shotPct: number;
-	missCount: number;
-	pageNum: number;
-	batchNumber: number;
-};
+import {appendBatch, batchesOnPage, removeBatch, updateBatch, type ShooterBatch} from "./shooterBatches";
+export type {ShooterBatch} from "./shooterBatches";
 
 type BatchShooterProps = {
 	value: ShooterBatch[];
@@ -39,7 +36,11 @@ const SmallNote = styled.Text`
 `;
 
 const Button = styled.Pressable`
-	padding: 8px 12px;
+	padding: 8px 10px;
+	min-height: 44px;
+	min-width: 44px;
+	align-items: center;
+	justify-content: center;
 	border-color: ${({theme}) => theme.border};
 	border-radius: 10px;
 	border-width: 1px;
@@ -55,8 +56,8 @@ const LayoutCard = styled(Animated.View)`
 	background-color: ${({theme}) => theme.inputBackground};
 `;
 
-const LayoutRow = styled.View`flex-direction: row; gap: 10px; align-items: flex-start;`;
-const LayoutCol = styled.View`flex: 1; gap: 6px;`;
+const LayoutRow = styled.View`flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: flex-start;`;
+const LayoutCol = styled.View`flex: 1; min-width: 125px; gap: 6px;`;
 const LayoutTitle = styled(Text)`font-size: 12px; font-weight: 800; opacity: 0.8;`;
 
 const InputRow = styled.View`flex-direction: row; gap: 8px; align-items: center;`;
@@ -90,7 +91,7 @@ const ChipText = styled(Text)`
 `;
 
 function clampPct(n: number) {
-	if (Number.isNaN(n)) return 0;
+	if (!Number.isFinite(n)) return 0;
 	return Math.max(0, Math.min(100, Math.round(n)));
 }
 function parsePct(text: string) {
@@ -98,7 +99,7 @@ function parsePct(text: string) {
 	return clampPct(Number(text));
 }
 function clampInt(n: number) {
-	if (Number.isNaN(n)) return 0;
+	if (!Number.isFinite(n)) return 0;
 	return Math.max(0, Math.floor(n));
 }
 function parseIntSafe(text: string) {
@@ -108,19 +109,16 @@ function parseIntSafe(text: string) {
 
 export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0, 25, 50, 75, 100]}: BatchShooterProps) => {
 	const [openedBatch, setOpenedBatch] = React.useState<number | null>(null);
-	let batches = value || [];
-	batches = batches.filter(b => b.pageNum === pageNum);
+	const all = Array.isArray(value) ? value : [];
+	const batches = batchesOnPage(all, pageNum);
 
 	const add = () => {
-		const batchNumber = batches.length;
-		onChange([...batches, {shotPct: 0, missCount: 0, batchNumber, pageNum}]);
-		setOpenedBatch(batchNumber);
+		const next = appendBatch(all, pageNum);
+		onChange(next.batches);
+		setOpenedBatch(next.batchNumber);
 	};
-	const remove = (i: number) => onChange(batches.filter(({batchNumber}) => batchNumber !== i));
-	const update = (i: number, next: Partial<ShooterBatch>) => onChange(batches.map((b) => (b.batchNumber === i ? ({
-		...b,
-		...next,
-	}) : b)));
+	const remove = (i: number) => onChange(removeBatch(all, pageNum, i));
+	const update = (i: number, next: Partial<ShooterBatch>) => onChange(updateBatch(all, pageNum, i, next));
 
 	return (
 		<Container>
@@ -129,7 +127,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 					<Label>{title}</Label>
 				</View>
 
-				<Button onPress={add}>
+				<Button accessibilityRole="button" accessibilityLabel="Add fuel batch" onPress={add}>
 					<Icon name="add" />
 				</Button>
 			</HeaderRow>
@@ -137,13 +135,13 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 			{batches.length === 0 ? <SmallNote>No Batches Yet</SmallNote> : null}
 
 			{batches.sort((a, b) => b.batchNumber - a.batchNumber).map((b, i) => (
-				<LayoutCard key={i} layout={LinearTransition}>
+				<LayoutCard key={b.batchNumber} layout={LinearTransition}>
 					<HeaderRow>
 						<Label>Batch #{b.batchNumber + 1}{openedBatch === b.batchNumber ? '' : `: ${b.shotPct ?? 0}% ${b.missCount ?? 0} Misses`}</Label>
-						{openedBatch !== b.batchNumber && <Button onPress={() => setOpenedBatch(b.batchNumber)}>
-							<Icon name="edit" />
-						</Button>}
-						<Button onPress={() => remove(b.batchNumber)}>
+						<Button accessibilityRole="button" accessibilityLabel={openedBatch === b.batchNumber ? "Finish fuel batch" : "Edit fuel batch"} onPress={() => setOpenedBatch(openedBatch === b.batchNumber ? null : b.batchNumber)}>
+							<Icon name={openedBatch === b.batchNumber ? "check" : "edit"} />
+						</Button>
+						<Button accessibilityRole="button" accessibilityLabel="Remove fuel batch" onPress={() => remove(b.batchNumber)}>
 							<Icon name="remove" />
 						</Button>
 					</HeaderRow>
@@ -154,7 +152,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 
 							<InputRow>
 								<NumberInput
-									keyboardType="numeric"
+									keyboardType="numeric" accessibilityLabel="Fuel percentage shot" selectTextOnFocus
 									value={String(b.shotPct ?? 0)}
 									onChangeText={(t) => update(b.batchNumber, {shotPct: parsePct(t), missCount: b.missCount ?? 0})} />
 								<Percent>%</Percent>
@@ -164,6 +162,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 								{shotPresets.map((p) => (
 									<Chip
 										key={`shot-${i}-${p}`}
+										accessibilityRole="button" accessibilityLabel={`${p}% shot`} accessibilityState={{selected: b.shotPct === p}}
 										onPress={() => update(b.batchNumber, {shotPct: p, missCount: b.missCount ?? 0})}>
 										<ChipText>{p}%</ChipText>
 									</Chip>
@@ -176,7 +175,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 
 							<InputRow>
 								<NumberInput
-									keyboardType="numeric"
+									keyboardType="numeric" accessibilityLabel="Missed fuel count" selectTextOnFocus
 									value={String(b.missCount ?? 0)}
 									onChangeText={(t) => update(b.batchNumber, {shotPct: b.shotPct ?? 0, missCount: parseIntSafe(t)})} />
 							</InputRow>

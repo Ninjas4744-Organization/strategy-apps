@@ -1,5 +1,5 @@
 import styled from "styled-components/native";
-import {Subtitle} from "../../..";
+import {Subtitle} from "../../../styles/Text";
 import {Switch} from "../../../components/Switch";
 
 export const BoolField = ({label, value, onChange}: {label: string; value: boolean; onChange: (value: boolean) => void}) => {
@@ -16,7 +16,7 @@ export const BoolField = ({label, value, onChange}: {label: string; value: boole
 			<Switch value={isActive} pointerEvents="none" />
 		</Row>
 	);
-}
+};
 
 const Row = styled.Pressable`
 	min-height: 58px;

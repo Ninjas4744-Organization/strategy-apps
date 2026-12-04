@@ -1,7 +1,7 @@
 import styled from "styled-components/native";
 import {ActivityIndicator} from "react-native";
 
-const Container = styled.SafeAreaView`
+const Container = styled.View`
 	flex: 1;
 	width: 100%;
 	justify-content: center;

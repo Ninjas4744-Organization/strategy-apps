@@ -3,7 +3,7 @@ import styled from "styled-components/native";
 import {Controller, type FieldValues, type UseFormReturn} from "react-hook-form";
 
 import type {Field} from "./types/fields";
-import type {FieldType} from './types/common.ts'
+import type {FieldType} from './types/common.ts';
 import {Text} from "../../styles/Text";
 import {TeamDropdown} from "../TeamDropdown";
 import {NativeSelect} from "../NativeSelect";

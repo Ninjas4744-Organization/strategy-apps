@@ -99,6 +99,7 @@ type NumberStat<T> = Overwrite<Stat<T>, {val: (item: T) => number}>;
 
 type ScoreSummaryItem<T> = Overwrite<Stat<T>, {
 	label: (item: T) => string;
+	val: (item: T) => string | number;
 }>;
 
 export type BreakdownSection<T> = {

@@ -40,7 +40,7 @@ export class Team {
 		if (this.games.length === 0) {
 			return 0;
 		}
-		const total = this.games.reduce((sum, game) => sum + game[key], 0);
+		const total = this.games.reduce((sum, game) => sum + (Number(game[key]) || 0), 0);
 		return total / this.games.length;
 	}
 
@@ -48,7 +48,7 @@ export class Team {
 		if (this.games.length === 0) {
 			return 0;
 		}
-		const total = this.games.reduce((sum, game) => sum + game.getValue(key), 0);
+		const total = this.games.reduce((sum, game) => sum + (Number(game.getValue(key)) || 0), 0);
 		return total / this.games.length;
 	}
 
@@ -69,6 +69,9 @@ export class Team {
 			};
 		}
 
+		if (this.games.at(-1)?.totalScore === this.games.at(-2)?.totalScore) {
+			return {message: 'Stable recent scores', description: 'The last two scores are equal', isPositive: true};
+		}
 		let currentStreak = 1;
 		const isImproving = this.games[this.games.length - 1]!.totalScore > this.games[this.games.length - 2]!.totalScore;
 
@@ -125,8 +128,8 @@ export class Team {
 
 		// Improvement trend
 		if (this.games.length >= 6) {
-			const recentGames = this.games.slice(0, 3);
-			const earlierGames = this.games.slice(this.games.length - 3);
+			const recentGames = this.games.slice(-3);
+			const earlierGames = this.games.slice(0, 3);
 
 			if (recentGames.length === 3 && earlierGames.length === 3) {
 				const recentAvg = recentGames.reduce((sum, game) => sum + game.totalScore, 0) / 3;
@@ -180,7 +183,7 @@ export class Team {
 	get strengths(): string[] {
 		const strengths: string[] = [];
 
-		for (let strength of this.game.strengths) {
+		for (const strength of this.game.strengths) {
 			if (strength.check(this)) {
 				strengths.push(strength.text);
 			}
@@ -195,7 +198,7 @@ export class Team {
 	get weaknesses(): string[] {
 		const weaknesses: string[] = [];
 
-		for (let weakness of this.game.weaknesses) {
+		for (const weakness of this.game.weaknesses) {
 			if (weakness.check(this)) {
 				weaknesses.push(weakness.text);
 			}
@@ -210,7 +213,7 @@ export class Team {
 	get recommendations(): string[] {
 		const recommendations: string[] = [];
 
-		for (let recommendation of this.game.recommendations) {
+		for (const recommendation of this.game.recommendations) {
 			if (recommendation.check(this)) {
 				recommendations.push(recommendation.text);
 			}
