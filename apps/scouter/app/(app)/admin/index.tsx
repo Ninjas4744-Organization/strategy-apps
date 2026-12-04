@@ -1,3 +1,4 @@
+import {PendingReports} from "@/lib/components/PendingReports";
 import {HeaderButtons, Loading} from "@ninjas-strategy/ui";
 import {observer} from "mobx-react-lite";
 import {Stack, useRouter} from "expo-router";
@@ -27,6 +28,7 @@ export default observer(function AdminIndex() {
 						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/registrationCodes'), icon: 'person-add'},
 						{onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'},
 					]} />} />
+			<PendingReports />
 			{events && <EventsList
 				events={Object.values(events)}
 				onSelect={id => {

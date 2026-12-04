@@ -1,3 +1,4 @@
+import {SafeAreaView} from "react-native-safe-area-context";
 import React, {Fragment, useContext, useEffect, useMemo, useState} from "react";
 import {ScrollView} from "react-native";
 import styled from "styled-components/native";
@@ -14,7 +15,7 @@ type AddTeamFormData = {
 	team: string;
 }
 
-const Container = styled.SafeAreaView`
+const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
 	display: flex;
 	flex-direction: column;

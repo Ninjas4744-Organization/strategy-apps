@@ -31,7 +31,7 @@ export class Game extends GameCalculations implements Model {
 			id,
 			game,
 			teamNumber,
-			data['game_number'] ?? '',
+			String(data['game_number'] ?? id),
 			(data['timestamp'] instanceof Timestamp ? data['timestamp'].toDate() : new Date()) ?? new Date(),
 			data,
 		);

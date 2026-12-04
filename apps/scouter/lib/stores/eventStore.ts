@@ -2,6 +2,7 @@ import {createContext} from "react";
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
 import {collection} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
+import {games} from "@ninjas-strategy/frc-games";
 import {Team} from "@/lib/models/Team";
 import userStore from "@/lib/stores/userStore";
 import {UserType} from "@/lib/interfaces/UserType";
@@ -73,6 +74,10 @@ export class EventStore {
 			return;
 		}
 
+		if (!games[event.year]) {
+			this.fail("No game definition for this event year.");
+			return;
+		}
 		this._isLoading = true;
 		this.error = undefined;
 		const $teams = observeCollection(collection(db, 'events', this.eventId, 'teams'));
@@ -82,7 +87,8 @@ export class EventStore {
 					const nextTeams: Teams = {};
 					for (const teamDoc of teams) {
 						const teamData = teamDoc.data();
-						nextTeams[parseInt(teamDoc.id)] = Team.fromMap(teamDoc.id, this.eventId, event.year, teamData);
+						const number = Number(teamDoc.id);
+						if (Number.isInteger(number) && number > 0) nextTeams[number] = this.teams[number] ?? Team.fromMap(teamDoc.id, this.eventId, event.year, teamData);
 					}
 					this.teams = nextTeams;
 					this._isLoading = false;
@@ -108,7 +114,7 @@ export class EventStore {
 
 	get rank() {
 		return Object.values(this.teams)
-			.sort((a, b) => b.averageTotalScore > a.averageTotalScore ? 1 : -1)
+			.sort((a, b) => b.averageTotalScore - a.averageTotalScore || a.teamNumber - b.teamNumber)
 			.map(team => team.teamNumber);
 	}
 	get totalGamesCount() {

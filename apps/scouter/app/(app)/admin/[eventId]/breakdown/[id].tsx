@@ -1,3 +1,4 @@
+import {SafeAreaView} from "react-native-safe-area-context";
 import {Href, Stack, useGlobalSearchParams, useRouter} from "expo-router";
 import {observer} from "mobx-react-lite";
 import styled from "styled-components/native";
@@ -12,7 +13,7 @@ import {appColors} from "@ninjas-strategy/ui";
 import {useContext} from "react";
 import {EventContext, EventStore} from "@/lib/stores/eventStore";
 
-const Container = styled.SafeAreaView`
+const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
 	display: flex;
 	flex-direction: column;

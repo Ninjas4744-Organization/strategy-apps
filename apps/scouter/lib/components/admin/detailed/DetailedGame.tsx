@@ -3,7 +3,6 @@ import styled from "styled-components/native";
 import {useState} from "react";
 import {TouchableOpacity} from "react-native";
 import {Card, CardTitle, Row, Icon, Subtitle} from "@ninjas-strategy/ui";
-import {appColors} from "@ninjas-strategy/ui";
 import {BreakdownSection, ScoreItem} from "./Breakdown";
 import {chunkArray} from "@/lib/utilities";
 
@@ -45,13 +44,6 @@ const ExpandedGameView = ({game}: DetailedGameProps) => {
 				extraStats={breakdown.extraStats}
 				item={game} />
 		))}
-		<Card>
-			<CardTitle>Autonomous Performance</CardTitle>
-			<Row>
-				<ScoreItem label="Corals" score={game.autonomousCoralScore} color={appColors.purple500}/>
-				<ScoreItem label="Corals" score={game.autonomousAlgaeScore} color={appColors.teal500}/>
-			</Row>
-		</Card>
 	</>;
 };
 

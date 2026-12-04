@@ -29,7 +29,7 @@ export default observer(function AdminIndex() {
 	const [topTeam] = teamsRanked;
 
 	return <>
-		{teamsRanked.map((team, index) => <Loader key={'team-loader-' + index} subscribe={team.subscribe} unsubscribe={team.unsubscribe} />)}
+		{teamsRanked.map(team => <Loader key={'team-loader-' + team.id} subscribe={team.subscribe} unsubscribe={team.unsubscribe} />)}
 		<ScrollView>
 			{isLoading ? Array.from({length: 5}).map((_, i) => <TeamItemSkeleton key={i} />) : <>
 				<BeautifulButton

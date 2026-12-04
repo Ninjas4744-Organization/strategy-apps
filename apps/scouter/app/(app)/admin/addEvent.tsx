@@ -10,7 +10,7 @@ const initialYear = new Date().getFullYear();
 
 export default observer(function AddEventForm () {
 	const router = useRouter();
-	const {createEvent} = eventsStore;
+	const {createEvent, isCreating} = eventsStore;
 	const [year, setYear] = useState(new Date().getFullYear());
 	const [selectedEvent, setSelectedEvent] = useState<TBAEventSimple | null>(null);
 
@@ -45,7 +45,8 @@ export default observer(function AddEventForm () {
 				{selectedEvent && (
 					<BeautifulButton
 						icon="check"
-						label="Continue"
+						label={isCreating ? "Creating…" : "Continue"}
+						disabled={isCreating}
 						onPress={() => createEvent(selectedEvent, router)}/>
 				)}
 			</FormGroup>

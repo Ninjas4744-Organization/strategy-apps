@@ -21,7 +21,7 @@ export class Event implements Model {
 			data.start_date,
 			data.end_date,
 			data.country,
-			data.teams,
+			Array.isArray(data.teams) ? data.teams : [],
 			data.active ?? true,
 		);
 	}

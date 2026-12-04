@@ -1,3 +1,4 @@
+import {SafeAreaView} from "react-native-safe-area-context";
 import {useContext, useEffect, useMemo} from "react";
 import {ScrollView, TouchableOpacity} from "react-native";
 import {Href, Stack, useGlobalSearchParams, useRouter} from "expo-router";
@@ -14,7 +15,7 @@ import eventsStore from "@/lib/stores/eventsStore";
 import {Team} from "@/lib/models/Team";
 import {EventMatch} from "@/lib/models/EventMatch";
 
-const Container = styled.SafeAreaView`
+const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
 	flex: 1;
 `;

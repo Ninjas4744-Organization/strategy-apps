@@ -1,3 +1,4 @@
+import {SafeAreaView} from "react-native-safe-area-context";
 import {Stack, useLocalSearchParams} from "expo-router";
 import {observer} from "mobx-react-lite";
 import styled from "styled-components/native";
@@ -11,7 +12,7 @@ import {useContext} from "react";
 import {EventContext, EventStore} from "@/lib/stores/eventStore";
 import {CardSurface, Title} from "@ninjas-strategy/ui";
 
-const Container = styled.SafeAreaView`
+const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
 	display: flex;
 	flex-direction: column;

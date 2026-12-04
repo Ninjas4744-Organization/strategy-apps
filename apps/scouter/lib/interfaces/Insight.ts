@@ -1,4 +1,4 @@
 export interface Insight {
-	message: String;
+	message: string;
 	isPositive: boolean;
 }

@@ -13,6 +13,7 @@ export class Team extends TeamCalculation implements Model {
 	pitData: Record<string, any> = {};
 	isLoading: boolean = false;
 	private subscription: Subscription | null = null;
+	private subscribers = 0;
 
 	constructor(
 		public id: string,
@@ -54,40 +55,47 @@ export class Team extends TeamCalculation implements Model {
 	}
 
 	subscribe() {
-		if (this.subscription)
-			this.subscription.unsubscribe();
+		this.subscribers++;
+		if (this.subscription) return;
 
 		const gamesRef = collection(db, 'events', this.eventId, 'teams', this.id, 'games');
 		const pitRef = doc(db, 'events', this.eventId, 'pit', this.id);
 
 		const gamesObserver = observeCollection(gamesRef);
-		const pitObserver = observeDoc(pitRef)
+		const pitObserver = observeDoc(pitRef);
 
 		this.isLoading = true;
 		const listener = combineLatest([gamesObserver, pitObserver]);
-		this.subscription = listener.subscribe(([gamesSnapshot, pitSnapshot]) => {
+		this.subscription = listener.subscribe({next: ([gamesSnapshot, pitSnapshot]) => {
 			const pitData = pitSnapshot.data() || {};
 			runInAction(() => {
 				this.pitData = pitData;
-				this.games = gamesSnapshot.map(game =>
-				{
+				this.games = gamesSnapshot.map(game => {
 					try {
 						const gameData = game.data();
 						return Game.fromMap(game.id, games[this.eventYear], {
-							...gameData,
-							...pitData
+							...pitData,
+							...gameData
 						});
 					} catch (e) {
 						showSnackbar('Error loading game');
 						return Game.fromMap(game.id, games[this.eventYear], {});
 					}
-				});
+				}).sort((a, b) => Number(a.gameNumber) - Number(b.gameNumber));
 				this.isLoading = false;
 			});
-		});
+		}, error: error => {
+			console.warn('Failed to load team reports', error);
+			runInAction(() => {
+				this.isLoading = false;
+			});
+		}});
 	}
 
 	unsubscribe() {
+		this.subscribers = Math.max(0, this.subscribers - 1);
+		if (this.subscribers > 0) return;
+		this.isLoading = false;
 		if (this.subscription) {
 			this.subscription.unsubscribe();
 			this.subscription = null;

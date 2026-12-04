@@ -96,7 +96,7 @@ export function BreakdownRow<T>({stats, item}: BreakdownRowProps<T>) {
 				</BreakdownStatContainer>
 			))}
 		</Row>
-	)
+	);
 }
 
 const ExtraBreakdownStatContainer = styled.View<{color: string, width: number}>`
@@ -137,7 +137,7 @@ function ExtraBreakdownStatView<T>({color, icon, label, item, width}: ExtraBreak
 
 type ScoreItemProps = {
 	label: string;
-	score: string;
+	score: string | number;
 	color: string;
 };
 

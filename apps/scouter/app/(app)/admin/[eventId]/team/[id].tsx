@@ -1,15 +1,16 @@
+import {SafeAreaView} from "react-native-safe-area-context";
 import {Href, Stack, useGlobalSearchParams, useRouter} from "expo-router";
 import {observer} from "mobx-react-lite";
 import styled from "styled-components/native";
 import {StatItem} from "@/lib/components/admin/StatItem";
-import {Title, Row, Icon, SimpleButton, CardSurface, BeautifulButton} from "@ninjas-strategy/ui";
+import {Subtitle, Title, Row, Icon, SimpleButton, CardSurface, BeautifulButton} from "@ninjas-strategy/ui";
 import {useContext, useEffect} from "react";
 import {EventContext, EventStore} from "@/lib/stores/eventStore";
 import {games} from "@ninjas-strategy/frc-games";
 import eventsStore from "@/lib/stores/eventsStore";
 import {ScrollView} from "react-native";
 
-const Container = styled.SafeAreaView`
+const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
 	display: flex;
 	flex-direction: column;
@@ -74,6 +75,10 @@ export default observer(function () {
 				),
 			}}/>
 		<ScrollView>
+			{event.year === 2026 && !(Number(team.pitData.max_ball_capacity) > 0) && <MessageCard>
+				<Title>Hopper capacity is missing</Title>
+				<Subtitle>Fuel score estimates need pit scouting capacity. Complete the pit report before relying on these rankings.</Subtitle>
+			</MessageCard>}
 			<PageHeader>
 				<Row>
 					<Title>Team {id}</Title>
