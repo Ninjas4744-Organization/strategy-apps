@@ -23,7 +23,7 @@ Run from the monorepo root:
 bun run scouter:check
 ```
 
-This typechecks Scouter and both shared packages, runs ESLint, and executes 23 regression tests (zero failures).
+This typechecks Scouter and both shared packages, runs ESLint, and executes 28 regression tests (zero failures), including the PWA shell and offline storage tests.
 
 Integration tests can run against **only an isolated local demo Firebase project** with the repository's Firestore rules:
 
@@ -55,10 +55,12 @@ Observed during native testing using Expo Go (SDK 56) against the isolated Fireb
 
 - [ ] Build/install the updated app on **both actual iOS and Android scouting devices**. The native walkthrough used Expo Go, not a signed release build; it does not replace physical device testing.
 - [ ] Verify the production event, participating teams, practice/qualification schedules, scouter accounts, assignments, and event activation. Open the event once online on each device to populate its offline cache.
-- [ ] On each device, disable its internet connection, complete a test report in a **test event**, close/reopen the app, reconnect, and confirm in the admin dashboard that exactly one report arrived. A report is durable after tapping Submit. Signed-in match forms also autosave unfinished observations (resume from the event page); unsent pit drafts still require submitting before an OS kill.
+- [ ] On each device, disable its internet connection, complete a test report in a **test event**, close/reopen the app, reconnect, and confirm in the admin dashboard that exactly one report arrived. A report is durable after tapping Submit. Signed-in match and new pit forms also autosave unfinished observations (resume from the event page). Existing admin pit edits require loading the server report first.
 - [ ] Verify the correct season/game scoring model and pit hopper capacities with the strategy lead. REBUILT fuel estimates depend on those capacities; they are not official match scores.
 - [ ] Audit the remaining legacy registration-code flow: it needs server-side invite verification and migration of existing enrollment codes before the codes can be considered a security boundary. The local rule changes must be reviewed and deliberately deployed with the app; confirm registration and existing user roles against a staging environment first.
 - [ ] Verify real The Blue Alliance/Nexus data and push notifications with the competition's configuration. These external services were not contacted during this audit.
 - [ ] Check the pending-report panel at breaks and at the end of the event. Do not uninstall, clear storage or switch accounts before exporting/recovering any unresolved reports.
 
 No EAS update, app-store submission, or production Firebase deployment was performed.
+
+For the PWA fallback, see [offline web deployment and device preparation](scouter-pwa.md).

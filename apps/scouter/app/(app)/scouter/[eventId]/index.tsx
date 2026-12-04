@@ -1,5 +1,7 @@
+import {PitDraftRecovery} from "@/lib/components/PitDraftRecovery";
 import {MatchDraftRecovery} from "@/lib/components/MatchDraftRecovery";
 import {PendingReports} from "@/lib/components/PendingReports";
+import {PwaReadiness} from "@/lib/components/PwaReadiness";
 import {observer} from "mobx-react-lite";
 import {Card, CardSurface, FormDialog, Row, IconContainer, Icon, Title, FlexGrow, Subtitle, showSnackbar} from "@ninjas-strategy/ui";
 import {useCallback, useState} from "react";
@@ -175,7 +177,7 @@ export default observer(function ScouterIndex() {
 		setShowPracticeDialog(true);
 	};
 
-	const scoutPit = (data: PitInputFormData) => {
+	const scoutPit = async (data: PitInputFormData) => {
 		if (!eventId || eventId === 'undefined' || !event)
 			return false;
 		if (!canSubmitReports) {
@@ -193,15 +195,17 @@ export default observer(function ScouterIndex() {
 			return false;
 		}
 
+		if (!await startPit(event.year, eventId, String(teamNumber))) return false;
 		setShowPitDialog(false);
-		startPit(event.year, eventId, String(teamNumber));
 		router.push(`/scouter/${eventId}/pit/${teamNumber}` as Href);
 	};
 
 	return <>
 		<ScrollView contentContainerStyle={scrollContentStyle}>
 			<PendingReports />
+			<PwaReadiness eventId={eventId} />
 			{eventId && <MatchDraftRecovery eventId={eventId} />}
+			{eventId && <PitDraftRecovery eventId={eventId} />}
 			{isFocused && !canSubmitReports && (
 				<MessageCard>
 					<Row>

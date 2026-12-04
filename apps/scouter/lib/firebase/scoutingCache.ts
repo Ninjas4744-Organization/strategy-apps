@@ -79,3 +79,24 @@ export function observeCachedDoc(ref: DocumentReference, uid: string, name = ref
 		error: error => subscriber.error(error),
 	}));
 }
+
+// Readiness is based on actual server-confirmed persisted snapshots, not
+// initial empty Firestore in-memory snapshots or merely a loaded screen.
+export async function hasOfflineEventData(uid: string, profile: {type: string; team: number}, eventId: string) {
+	try {
+		const keys = [
+			`users/${uid}`,
+			`events:${profile.type}:${profile.team}`,
+			`events/${eventId}/activeUsers/${uid}`,
+			`matches:${eventId}`,
+			`assignments:${eventId}`,
+		].map(name => cacheKey(uid, name));
+		const stored = await AsyncStorage.multiGet(keys);
+		if (stored.some(([, value]) => value === null)) return false;
+		const [savedProfile, events, access, matches, assignments] = stored.map(([, value]) => JSON.parse(value!));
+		return !!savedProfile && Array.isArray(events) && events.some(event => event.id === eventId && event.data?.active !== false) &&
+			access?.active === true && Array.isArray(matches) && Array.isArray(assignments);
+	} catch {
+		return false;
+	}
+}

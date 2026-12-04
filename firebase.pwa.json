@@ -1,0 +1,18 @@
+{
+  "hosting": {
+    "target": "scouter",
+    "public": "apps/scouter/dist",
+    "ignore": ["**/.*", "**/node_modules/**", "**/*.map", "metadata.json"],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [{"key": "Cache-Control", "value": "no-cache"}]
+      },
+      {
+        "source": "/sw.js",
+        "headers": [{"key": "Service-Worker-Allowed", "value": "/"}]
+      }
+    ],
+    "rewrites": [{"source": "**", "destination": "/index.html"}]
+  }
+}

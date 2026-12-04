@@ -15,14 +15,20 @@ export function usePreventDraftLoss(enabled: boolean, hasDraft: () => boolean, d
 			navigation.dispatch(data.action);
 		};
 		if (Platform.OS === 'web') {
-			if (globalThis.confirm('Discard this unsaved scouting report?')) leave();
+			if (saveDraft) {
+				if (globalThis.confirm('Save and exit this scouting report? You can resume it from the event.')) {
+					void saveDraft().then(saved => {
+						if (saved) navigation.dispatch(data.action);
+					});
+				}
+			} else if (globalThis.confirm('Discard this unsaved scouting report?')) leave();
 		} else {
-			Alert.alert(saveDraft ? 'Leave this match?' : 'Discard scouting report?',
-				saveDraft ? 'You can resume the saved match later.' : 'Your unsaved changes will be lost.', [
+			Alert.alert(saveDraft ? 'Leave this scouting report?' : 'Discard scouting report?',
+				saveDraft ? 'You can resume your saved report later.' : 'Your unsaved changes will be lost.', [
 					{text: 'Keep scouting', style: 'cancel'},
 					...(saveDraft ? [{text: 'Save & exit', onPress: () => {
 						void saveDraft().then(saved => {
-							if (saved) navigation.dispatch(data.action); 
+							if (saved) navigation.dispatch(data.action);
 						});
 					}}] : []),
 					{text: 'Discard', style: 'destructive', onPress: leave},

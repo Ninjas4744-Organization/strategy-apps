@@ -1,3 +1,5 @@
+import {withStorageLock, type StorageLock} from "./storageLock";
+
 export type ReportData = {
 	type: 'game' | 'pit';
 	eventId: string;
@@ -36,11 +38,12 @@ export class ReportQueue {
 		private newId: () => string,
 		private onChange: (reports: QueuedReport[]) => void,
 		private storageKey = REPORT_STORAGE_KEY,
+		private crossContextLock: StorageLock = withStorageLock,
 	) {}
 
 	// Serialize disk reads and writes, but never hold the lock while uploading.
 	private locked<T>(work: () => Promise<T>): Promise<T> {
-		const result = this.storageLock.then(work);
+		const result = this.storageLock.then(() => this.crossContextLock(`queue:${this.storageKey}`, work));
 		this.storageLock = result.catch(() => {});
 		return result;
 	}
@@ -84,7 +87,7 @@ export class ReportQueue {
 
 	flush(userId: string, upload: (report: QueuedReport) => Promise<void>, isCurrentUser: () => boolean) {
 		if (this.flushPromise) return this.flushPromise;
-		this.flushPromise = (async () => {
+		this.flushPromise = this.crossContextLock(`upload:${this.storageKey}`, async () => {
 			const reports = await this.refresh();
 			for (const report of reports) {
 				// Never upload another account's reports, or guess who owns a legacy report.
@@ -103,8 +106,8 @@ export class ReportQueue {
 						: current.filter(item => item.queue_id !== report.queue_id));
 				});
 			}
-		})().finally(() => {
-			this.flushPromise = null; 
+		}).finally(() => {
+			this.flushPromise = null;
 		});
 		return this.flushPromise;
 	}

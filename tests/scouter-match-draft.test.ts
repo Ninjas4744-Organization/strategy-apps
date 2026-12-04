@@ -1,5 +1,5 @@
 import {describe, expect, test} from "bun:test";
-import {MatchDraftStorage, type MatchDraft} from "../apps/scouter/lib/matchDraft";
+import {MatchDraftStorage, PitDraftStorage, type MatchDraft, type PitDraft} from "../apps/scouter/lib/matchDraft";
 
 const memory = () => {
 	const entries = new Map<string, string>();
@@ -61,5 +61,28 @@ describe("persistent match draft", () => {
 		await draft.begin(next);
 		await draft.remove(sample);
 		expect((await draft.load(sample.ownerId, sample.eventId))?.id).toBe(next.id);
+	});
+});
+
+
+describe("persistent pit draft", () => {
+	test("pit and match drafts are independent and pit observations survive reload", async () => {
+		const disk = memory();
+		const match = new MatchDraftStorage(disk, "test");
+		await match.begin(sample);
+		const pit: PitDraft = {
+			id: "pit-1", ownerId: sample.ownerId, eventId: sample.eventId,
+			teamNumber: "1690", year: 2026, data: {max_ball_capacity: "43"},
+		};
+		const pitStore = new PitDraftStorage(disk, "test");
+		await pitStore.begin(pit);
+		await pitStore.save({...pit, data: {max_ball_capacity: "44", goes_under_the_trench: true}});
+		const restored = await new PitDraftStorage(disk, "test").load(pit.ownerId, pit.eventId);
+		expect(restored?.data).toEqual({max_ball_capacity: "44", goes_under_the_trench: true});
+		expect((await match.load(sample.ownerId, sample.eventId))?.id).toBe(sample.id);
+		await expect(pitStore.begin({...pit, teamNumber: "3339"})).rejects.toThrow("unfinished pit");
+		await pitStore.remove(pit);
+		expect(await pitStore.load(pit.ownerId, pit.eventId)).toBeNull();
+		expect(await match.load(sample.ownerId, sample.eventId)).not.toBeNull();
 	});
 });

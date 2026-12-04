@@ -43,10 +43,11 @@ export const NativeTextField = ({
 	secureTextEntry,
 	value = "",
 }: NativeTextFieldProps) => {
-	if (Platform.OS === "android") {
+	if (Platform.OS !== "ios") {
 		return (
 			<TextInput
 				label={label}
+				accessibilityLabel={label ?? placeholder}
 				left={left}
 				value={value}
 				onChangeText={onChangeText}

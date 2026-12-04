@@ -1,7 +1,7 @@
 import {Host, Picker} from "@expo/ui";
-import {useMemo, useState} from "react";
+import {createElement, useMemo, useState} from "react";
 import {Modal, Platform, ScrollView} from "react-native";
-import styled from "styled-components/native";
+import styled, {useTheme} from "styled-components/native";
 import {Icon} from "./Icon";
 import {Text} from "../styles/Text";
 
@@ -33,12 +33,32 @@ export const NativeSelect = ({
 	placeholder = "Select",
 	value,
 }: NativeSelectProps) => {
+	const theme = useTheme();
 	const selectedValue = value ?? PLACEHOLDER_VALUE;
 	const [androidModalVisible, setAndroidModalVisible] = useState(false);
 	const selectedOption = useMemo(
 		() => options.find(option => option.value === value),
 		[options, value],
 	);
+
+	if (Platform.OS === "web") {
+		return <Field $disabled={!!disabled} $error={!!error}>
+			{label ? <Label>{label}</Label> : null}
+			{createElement("select", {
+				value: selectedValue,
+				disabled,
+				"aria-label": label ?? placeholder,
+				onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+					const next = (event.target as unknown as {value: string}).value;
+					if (next !== PLACEHOLDER_VALUE) onSelect(next);
+				},
+				style: {width: "100%", minHeight: 44, boxSizing: "border-box", borderRadius: 10,
+					background: theme.inputBackground, color: theme.text, fontSize: 16, padding: "8px 12px",
+					border: `1px solid ${error ? theme.danger : theme.border}`},
+			}, createElement("option", {value: PLACEHOLDER_VALUE, disabled: true}, placeholder),
+			...options.map(option => createElement("option", {key: option.value, value: option.value, disabled: !!option.disabled}, option.label)))}
+		</Field>;
+	}
 
 	if (Platform.OS === "android") {
 		return (

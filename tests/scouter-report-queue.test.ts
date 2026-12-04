@@ -6,7 +6,7 @@ const report = (match: number, owner = 'scout-a'): ReportData => ({
 	match_type: 'qualification', autonomous_fuel_scored: [{pageNum: 0, shotPct: 50, missCount: 1, batchNumber: 0}],
 });
 
-function memoryStorage(initial: string | null = null) {
+function memoryStorage(initial: string | null = null, lock?: import("../apps/scouter/lib/storageLock").StorageLock) {
 	let data = initial;
 	let fail = false;
 	let counter = 0;
@@ -19,7 +19,7 @@ function memoryStorage(initial: string | null = null) {
 		},
 	};
 	return {
-		newQueue: () => new ReportQueue(storage, () => String(++counter), () => {}),
+		newQueue: () => new ReportQueue(storage, () => String(++counter), () => {}, REPORT_STORAGE_KEY, lock),
 		failWrites: (value: boolean) => { fail = value; },
 		raw: () => data,
 	};
@@ -33,6 +33,25 @@ describe('durable scouting queue', () => {
 		const restored = await storage.newQueue().refresh();
 		expect(restored.map(item => item.game_number)).toEqual([1, 2]);
 		expect(restored[0]?.autonomous_fuel_scored).toEqual(report(1).autonomous_fuel_scored);
+	});
+
+	test('independent browser contexts serialize concurrent writes and uploads', async () => {
+		const locks = new Map<string, Promise<unknown>>();
+		const shared: import("../apps/scouter/lib/storageLock").StorageLock = (name, work) => {
+			const next = (locks.get(name) ?? Promise.resolve()).then(work);
+			locks.set(name, next.catch(() => {}));
+			return next;
+		};
+		const storage = memoryStorage(null, shared);
+		const a = storage.newQueue();
+		const b = storage.newQueue();
+		await Promise.all([a.enqueue(report(1)), b.enqueue(report(2))]);
+		expect((await b.refresh()).map(item => item.game_number)).toEqual([1, 2]);
+		const uploads: number[] = [];
+		const send = async (item: QueuedReport) => { uploads.push(item.game_number!); };
+		await Promise.all([a.flush("scout-a", send, () => true), b.flush("scout-a", send, () => true)]);
+		expect(uploads).toEqual([1, 2]);
+		expect(await a.refresh()).toEqual([]);
 	});
 
 	test('failed storage writes reject instead of reporting false success', async () => {

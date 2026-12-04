@@ -5,6 +5,8 @@ import {doc, getDocFromServer} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
 import userStore from "@/lib/stores/userStore";
 import {OfflineQueue} from "@/lib/OfflineQueue";
+import {pitDraftStorage} from "@/lib/firebase/matchDraftStorage";
+import type {PitDraft} from "@/lib/matchDraft";
 import {isValidNumber, MAX_TEAM_NUMBER} from "./gameStore";
 
 class PitStore {
@@ -18,6 +20,9 @@ class PitStore {
 	draftOwnerId = "";
 	loadError = "";
 	private loadGeneration = 0;
+	private draftId = "";
+	private warnedDraftSave = false;
+	isOpening = false;
 
 	constructor() {
 		makeObservable(this, {
@@ -25,6 +30,7 @@ class PitStore {
 			year: observable,
 			isLoading: observable,
 			isSubmitting: observable,
+			isOpening: observable,
 			hasDraft: observable,
 			draftEventId: observable,
 			draftTeamNumber: observable,
@@ -39,13 +45,17 @@ class PitStore {
 	}
 
 	reset() {
+		const draft = this.getDraft();
+		if (draft) void pitDraftStorage.remove(draft).catch(() => showSnackbar('Could not clear the saved pit draft.'));
+		this.draftId = "";
 		this.hasDraft = false;
 		this.draftEventId = this.draftTeamNumber = this.draftOwnerId = "";
 		this.loadGeneration++;
 		this.data = initPitData(this.year);
 	}
 
-	startPit(year: number, eventId: string, teamNumber: string) {
+	private initializePit(year: number, eventId: string, teamNumber: string) {
+		this.draftId = "";
 		this.hasDraft = true;
 		this.draftEventId = eventId;
 		this.draftTeamNumber = teamNumber;
@@ -57,8 +67,54 @@ class PitStore {
 		this.year = year;
 	}
 
+	private getDraft(): PitDraft | null {
+		if (!this.draftId || !this.hasDraft) return null;
+		return {id: this.draftId, ownerId: this.draftOwnerId, eventId: this.draftEventId,
+			teamNumber: this.draftTeamNumber, year: this.year, data: this.data};
+	}
+
+	async startPit(year: number, eventId: string, teamNumber: string) {
+		const user = userStore.user;
+		if (!user || this.isOpening || this.isSubmitting || !games[year]?.pitScoutingAttributes) return false;
+		this.isOpening = true;
+		try {
+			const proposed: PitDraft = {
+				id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+				ownerId: user.uid, eventId, teamNumber, year, data: initPitData(year),
+			};
+			const draft = user.isAnonymous ? proposed : await pitDraftStorage.begin(proposed);
+			if (userStore.user?.uid !== user.uid) return false;
+			runInAction(() => {
+				this.initializePit(year, eventId, teamNumber);
+				this.data = {...initPitData(year), ...draft.data};
+				this.draftId = user.isAnonymous ? "" : draft.id;
+				this.warnedDraftSave = false;
+			});
+			return true;
+		} catch (error) {
+			showSnackbar(error instanceof Error ? error.message : 'Could not open saved pit draft.');
+			return false;
+		} finally {
+			runInAction(() => {
+				this.isOpening = false;
+			});
+		}
+	}
+
+	async persistDraft() {
+		const draft = this.getDraft();
+		if (!draft) return false;
+		try {
+			await pitDraftStorage.save(draft);
+			return true;
+		} catch {
+			showSnackbar('Could not save your pit draft. Keep the form open.');
+			return false;
+		}
+	}
+
 	async loadFromFirebase(teamNumber: string, eventId: string, year: number) {
-		this.startPit(year, eventId, teamNumber);
+		this.initializePit(year, eventId, teamNumber);
 		const generation = this.loadGeneration;
 		this.isLoading = true;
 
@@ -87,7 +143,15 @@ class PitStore {
 	}
 
 	updateValue(field: string, value: any) {
-		if (!this.isSubmitting) this.data[field] = value;
+		if (this.isSubmitting) return;
+		this.data[field] = value;
+		const draft = this.getDraft();
+		if (draft) void pitDraftStorage.save(draft).catch(() => {
+			if (!this.warnedDraftSave) {
+				this.warnedDraftSave = true;
+				showSnackbar('Could not autosave this pit draft. Keep the app open until submitted.');
+			}
+		});
 	}
 
 	async submitToFirebase(teamNumber: string, eventId: string): Promise<boolean> {
@@ -129,7 +193,9 @@ class PitStore {
 				team_number: Number(teamNumber),
 				eventId,
 				scouter_id: user.uid,
-			});
+			}, this.draftId || undefined);
+			const draft = this.getDraft();
+			if (draft) await pitDraftStorage.remove(draft).catch(() => showSnackbar("Report saved, but the old draft could not be cleared."));
 			showSnackbar('Pit report saved on this device. Upload will happen automatically.');
 			this.reset();
 			return true;

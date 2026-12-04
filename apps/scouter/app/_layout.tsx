@@ -1,7 +1,9 @@
 import {Stack} from 'expo-router';
 import {observer} from "mobx-react-lite";
 import {useEffect} from "react";
+import {Platform} from "react-native";
 import {OfflineQueue} from "@/lib/OfflineQueue";
+import {startPwa} from "@/lib/pwa";
 import {StatusBar} from "expo-status-bar";
 import {AppThemeProvider, Loading, Snackbar, StackWrapper, useThemeBundle} from "@ninjas-strategy/ui";
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
@@ -34,6 +36,7 @@ export default observer(function Root() {
 	const theme = useTheme();
 
 	useEffect(() => {
+		startPwa();
 		return OfflineQueue.listenForConnectivityAndResend();
 	}, []);
 
@@ -49,7 +52,7 @@ export default observer(function Root() {
 						<RootNavigator/>
 						<AppDialog/>
 						<Snackbar/>
-						{!__DEV__ && <Updater/>}
+						{!__DEV__ && Platform.OS !== "web" && <Updater/>}
 					</AppThemeProvider>
 				</QueryClientProvider>
 			</KeyboardProvider>

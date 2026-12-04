@@ -86,7 +86,9 @@ export function BottomSheet({
 	const insets = useSafeAreaInsets();
 	const screenWidth = Dimensions.get("screen").width;
 	const defaultWidth = Platform.OS === "web" ? windowWidth : Math.max(windowWidth, screenWidth);
-	const sheetWidth = contentWidth ?? Math.max(320, defaultWidth);
+	const sheetWidth = Platform.OS === "web"
+		? Math.max(0, Math.min(contentWidth ?? 540, windowWidth - 32))
+		: contentWidth ?? Math.max(320, defaultWidth);
 
 	if (Platform.OS === "android") {
 		return (

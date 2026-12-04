@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { doc, collection } from 'firebase/firestore';
 import { makeAutoObservable, runInAction } from 'mobx';
 import { db } from "@/lib/firebase/firestore";
@@ -70,14 +70,30 @@ class OfflineReportQueue {
 		const appState = AppState.addEventListener('change', state => {
 			if (state === 'active') void this.resendUnsentGameData();
 		});
+		const onWebResume = () => {
+			if (document.visibilityState !== 'hidden') void this.resendUnsentGameData();
+		};
+		const onStorage = (event: StorageEvent) => {
+			if (event.key?.includes('unsent_games')) onWebResume();
+		};
+		if (Platform.OS === 'web') {
+			window.addEventListener('online', onWebResume);
+			document.addEventListener('visibilitychange', onWebResume);
+			window.addEventListener('storage', onStorage);
+		}
 		const interval = setInterval(() => {
-			if (AppState.currentState === 'active') void this.resendUnsentGameData();
+			if (Platform.OS === 'web' ? document.visibilityState !== 'hidden' : AppState.currentState === 'active') void this.resendUnsentGameData();
 		}, 15000);
 		void this.resendUnsentGameData();
 		return () => {
 			unsubscribe();
 			unsubscribeAuth();
 			appState.remove();
+			if (Platform.OS === 'web') {
+				window.removeEventListener('online', onWebResume);
+				document.removeEventListener('visibilitychange', onWebResume);
+				window.removeEventListener('storage', onStorage);
+			}
 			clearInterval(interval);
 		};
 	}
