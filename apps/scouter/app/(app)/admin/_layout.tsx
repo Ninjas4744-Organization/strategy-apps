@@ -7,15 +7,15 @@ import userStore from "@/lib/stores/userStore";
 
 export default observer(function AdminLayout() {
 	const {isLoading, subscribe, unsubscribe} = eventsStore;
-	const {user, userData, isAdmin, isProfileLoading} = userStore;
+	const {user, userData, isDemo, isAdmin, isProfileLoading} = userStore;
 	const {appTheme} = useThemeBundle();
 
 	useEffect(() => {
 		subscribe();
 		return () => unsubscribe();
-	}, [subscribe, unsubscribe, user?.uid, user?.isAnonymous, userData?.type, userData?.team]);
+	}, [subscribe, unsubscribe, user?.uid, isDemo, userData?.type, userData?.team]);
 
-	if (!user?.isAnonymous) {
+	if (!isDemo) {
 		if (isProfileLoading || !userData) {
 			return <Loading/>;
 		}
@@ -40,6 +40,10 @@ export default observer(function AdminLayout() {
 				}}
 			>
 				<Stack.Screen name="[eventId]" options={{headerShown: false}} />
+				<Stack.Protected guard={!isDemo && userStore.isAppAdmin}>
+					<Stack.Screen name="addEvent" />
+					<Stack.Screen name="registrationCodes" />
+				</Stack.Protected>
 			</Stack>
 		</StackWrapper>
 	);

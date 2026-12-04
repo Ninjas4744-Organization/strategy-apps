@@ -1,14 +1,15 @@
 import {observer} from "mobx-react-lite";
-import {Card, Row, IconContainer, Icon, Title, FlexGrow, useThemeBundle} from "@ninjas-strategy/ui";
-import {Stack, useRouter} from "expo-router";
+import {Card, Row, IconContainer, Icon, Title, FlexGrow, Subtitle, useThemeBundle} from "@ninjas-strategy/ui";
+import {Redirect, Stack, useRouter} from "expo-router";
 import {TouchableOpacity} from "react-native";
 import userStore from "@/lib/stores/userStore";
 
 export default observer(function DemoRouter() {
 	const router = useRouter();
-	const {signOut} = userStore;
+	const {signOut, isDemo} = userStore;
 	const {appTheme} = useThemeBundle();
 
+	if (!isDemo) return <Redirect href="/(app)" />;
 	return <>
 		<Stack.Screen
 			options={{
@@ -20,6 +21,10 @@ export default observer(function DemoRouter() {
 				title: 'The Ninja Scouter Demo',
 				headerBackVisible: false,
 			}}/>
+		<Card>
+			<Title>Try Scouter without an account</Title>
+			<Subtitle>Explore a sample competition in both views. All data and changes are local to this demo session. Nothing is uploaded.</Subtitle>
+		</Card>
 		<TouchableOpacity onPress={() => router.push('/(app)/scouter')}>
 			<Card>
 				<Row>
@@ -50,7 +55,7 @@ export default observer(function DemoRouter() {
 					<IconContainer>
 						<Icon name="logout" size={32}/>
 					</IconContainer>
-					<Title>Log Out</Title>
+					<Title>Exit Demo</Title>
 					<FlexGrow/>
 					<Icon name="chevron-right" size={24}/>
 				</Row>

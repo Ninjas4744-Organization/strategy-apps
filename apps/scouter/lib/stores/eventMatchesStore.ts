@@ -6,6 +6,7 @@ import {db} from "@/lib/firebase/firestore";
 import {EventMatch} from "@/lib/models/EventMatch";
 import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
 import userStore from "@/lib/stores/userStore";
+import {DEMO_EVENT_ID, demoData} from "@/lib/demo/data";
 
 type EventMatches = {
 	[matchId: string]: EventMatch;
@@ -61,6 +62,18 @@ class EventMatchesStore {
 
 		this.subscribedEventId = eventId;
 		this.isLoading = true;
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID) {
+				this.reset();
+				return;
+			}
+			this.subscription = demoData.observe("matches").subscribe(docs => runInAction(() => this.applyMatches(eventId, docs)));
+			return;
+		}
+		if (!userStore.user || eventId === DEMO_EVENT_ID) {
+			this.reset();
+			return;
+		}
 		this.subscription = observeCachedCollection(collection(db, 'events', eventId, 'matches'), userStore.user?.uid ?? '', `matches:${eventId}`).subscribe({
 			next: matches => {
 				runInAction(() => this.applyMatches(eventId, matches));

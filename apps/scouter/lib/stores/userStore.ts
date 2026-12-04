@@ -1,5 +1,6 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {auth, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInAnonymously, signOut as fbSignOut, deleteUser} from "../firebase/auth";
+import {auth, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut} from "../firebase/auth";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {User, UserCredential} from "firebase/auth";
 import {doc} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
@@ -7,20 +8,29 @@ import {UserData} from "@/lib/interfaces/UserData";
 import {UserType} from "@/lib/interfaces/UserType";
 import {Subscription} from "rxjs";
 import {observeCachedDoc, type CachedDoc} from "@/lib/firebase/scoutingCache";
+import {demoData} from "@/lib/demo/data";
+
+const DEMO_SESSION_KEY = "scouter:local-demo:v1";
 
 class UserStore {
 	user: User | null = null;
 	isLoading: boolean = true;
 	isProfileLoading: boolean = false;
 	isRegistering = false;
+	private demoSessionId: string | null = null;
+	private initialAuth = true;
 
 	userData: UserData | null = null;
 	private subscription: Subscription | null = null;
 	private subscribedUserId: string | null = null;
 
 	constructor() {
-		makeObservable(this, {
+		makeObservable<this, "demoSessionId" | "enterDemo">(this, {
 			user: observable.ref,
+			demoSessionId: observable,
+			enterDemo: action.bound,
+			isDemo: computed,
+			sessionId: computed,
 			isLoading: observable,
 			isProfileLoading: observable,
 			isRegistering: observable,
@@ -42,16 +52,38 @@ class UserStore {
 	}
 
 	listenToAuthChanges() {
-		onAuthStateChanged(auth, (u) => {
+		onAuthStateChanged(auth, async (u) => {
+			const initial = this.initialAuth;
+			this.initialAuth = false;
+			// Migrate old installed clients out of anonymous Firebase auth. Never
+			// use a legacy anonymous user to read profiles or private collections.
+			if (u?.isAnonymous) {
+				try {
+					await this.demoSignIn();
+				} catch {
+					runInAction(() => {
+						this.user = null;
+						this.isLoading = false;
+					});
+				}
+				return;
+			}
+			if (!u && initial) {
+				const saved = await AsyncStorage.getItem(DEMO_SESSION_KEY).catch(() => null);
+				if (auth.currentUser) return;
+				if (saved === "active") this.enterDemo();
+			}
 			runInAction(() => {
 				if (this.user?.uid !== u?.uid) {
 					this.unsubscribe();
 					this.userData = null;
 				}
 				this.user = u;
+				if (u) this.demoSessionId = null;
 				this.isLoading = false;
-				if (u && !u.isAnonymous && this.subscribedUserId !== u.uid) this.isProfileLoading = true;
+				if (u && this.subscribedUserId !== u.uid) this.isProfileLoading = true;
 			});
+			if (u) void AsyncStorage.removeItem(DEMO_SESSION_KEY).catch(() => {});
 		});
 	}
 
@@ -70,29 +102,36 @@ class UserStore {
 				this.unsubscribe();
 			}
 			this.user = credential.user;
+			this.demoSessionId = null;
 			this.isLoading = false;
 			if (!credential.user.isAnonymous && this.subscribedUserId !== credential.user.uid) this.isProfileLoading = true;
 		});
 	}
 
 	async demoSignIn(): Promise<void> {
-		const credential = await signInAnonymously(auth);
-		runInAction(() => {
-			if (this.user?.uid !== credential.user.uid) {
-				this.unsubscribe();
-			}
-			this.user = credential.user;
-			this.isLoading = false;
-			if (!credential.user.isAnonymous && this.subscribedUserId !== credential.user.uid) this.isProfileLoading = true;
-		});
+		if (auth.currentUser) await fbSignOut(auth);
+		await AsyncStorage.setItem(DEMO_SESSION_KEY, "active").catch(() => {});
+		// An account may have signed in from another browser tab meanwhile.
+		if (auth.currentUser) return;
+		this.enterDemo();
+	}
+
+	private enterDemo() {
+		if (this.isDemo) return;
+		this.unsubscribe();
+		this.user = null;
+		demoData.reset();
+		this.demoSessionId = `local-demo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+		this.isLoading = false;
 	}
 
 	async signOut(): Promise<void> {
-		if (this.user?.isAnonymous) {
-			await deleteUser(this.user);
+		if (this.isDemo) {
+			await AsyncStorage.removeItem(DEMO_SESSION_KEY).catch(() => {});
 			runInAction(() => {
 				this.unsubscribe();
 				this.user = null;
+				this.demoSessionId = null;
 			});
 			return;
 		}
@@ -104,7 +143,16 @@ class UserStore {
 	}
 
 	get isConnected(): boolean {
-		return !!this.user;
+		return !!this.user || this.isDemo;
+	}
+
+	get isDemo(): boolean {
+		return this.demoSessionId !== null;
+	}
+
+	// A demo session has a local draft owner, never a fake Firebase User.
+	get sessionId(): string | null {
+		return this.user?.uid ?? this.demoSessionId;
 	}
 
 	subscribe() {

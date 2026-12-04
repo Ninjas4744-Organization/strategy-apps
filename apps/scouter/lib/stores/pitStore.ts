@@ -8,6 +8,7 @@ import {OfflineQueue} from "@/lib/OfflineQueue";
 import {pitDraftStorage} from "@/lib/firebase/matchDraftStorage";
 import type {PitDraft} from "@/lib/matchDraft";
 import {isValidNumber, MAX_TEAM_NUMBER} from "./gameStore";
+import {DEMO_EVENT_ID, DEMO_YEAR, demoData} from "@/lib/demo/data";
 
 class PitStore {
 	data: Record<string, any> = {};
@@ -59,7 +60,7 @@ class PitStore {
 		this.hasDraft = true;
 		this.draftEventId = eventId;
 		this.draftTeamNumber = teamNumber;
-		this.draftOwnerId = userStore.user?.uid ?? "";
+		this.draftOwnerId = userStore.sessionId ?? "";
 		this.loadError = "";
 		this.loadGeneration++;
 		this.isLoading = false;
@@ -74,20 +75,21 @@ class PitStore {
 	}
 
 	async startPit(year: number, eventId: string, teamNumber: string) {
-		const user = userStore.user;
-		if (!user || this.isOpening || this.isSubmitting || !games[year]?.pitScoutingAttributes) return false;
+		const ownerId = userStore.sessionId;
+		const isDemo = userStore.isDemo;
+		if (!ownerId || this.isOpening || this.isSubmitting || !games[year]?.pitScoutingAttributes || (isDemo ? eventId !== DEMO_EVENT_ID || year !== DEMO_YEAR || !demoData.isTeam(teamNumber) : eventId === DEMO_EVENT_ID)) return false;
 		this.isOpening = true;
 		try {
 			const proposed: PitDraft = {
 				id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-				ownerId: user.uid, eventId, teamNumber, year, data: initPitData(year),
+				ownerId, eventId, teamNumber, year, data: initPitData(year),
 			};
-			const draft = user.isAnonymous ? proposed : await pitDraftStorage.begin(proposed);
-			if (userStore.user?.uid !== user.uid) return false;
+			const draft = isDemo ? proposed : await pitDraftStorage.begin(proposed);
+			if (userStore.sessionId !== ownerId) return false;
 			runInAction(() => {
 				this.initializePit(year, eventId, teamNumber);
 				this.data = {...initPitData(year), ...draft.data};
-				this.draftId = user.isAnonymous ? "" : draft.id;
+				this.draftId = isDemo ? "" : draft.id;
 				this.warnedDraftSave = false;
 			});
 			return true;
@@ -115,6 +117,20 @@ class PitStore {
 
 	async loadFromFirebase(teamNumber: string, eventId: string, year: number) {
 		this.initializePit(year, eventId, teamNumber);
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID || !demoData.isTeam(teamNumber)) {
+				this.loadError = 'Demo team not found.';
+				this.hasDraft = false;
+				return;
+			}
+			this.data = {...initPitData(year), ...demoData.getPit(teamNumber)};
+			return;
+		}
+		if (!userStore.user || eventId === DEMO_EVENT_ID) {
+			this.loadError = 'Team or event unavailable.';
+			this.hasDraft = false;
+			return;
+		}
 		const generation = this.loadGeneration;
 		this.isLoading = true;
 
@@ -156,19 +172,14 @@ class PitStore {
 
 	async submitToFirebase(teamNumber: string, eventId: string): Promise<boolean> {
 		if (this.isSubmitting || this.isLoading || this.loadError) return false;
-		if (!this.hasDraft || this.draftEventId !== eventId || this.draftTeamNumber !== teamNumber || this.draftOwnerId !== userStore.user?.uid || !isValidNumber(teamNumber, MAX_TEAM_NUMBER) || !eventId || !games[this.year]?.pitScoutingAttributes) {
+		if (!this.hasDraft || this.draftEventId !== eventId || this.draftTeamNumber !== teamNumber || this.draftOwnerId !== userStore.sessionId || !isValidNumber(teamNumber, MAX_TEAM_NUMBER) || !eventId || !games[this.year]?.pitScoutingAttributes) {
 			showSnackbar('Invalid team or event.');
 			return false;
 		}
 		const user = userStore.user;
-		if (!user) {
+		if (!user && !userStore.isDemo) {
 			showSnackbar('Sign in before submitting your report.');
 			return false;
-		}
-		if (user.isAnonymous) {
-			showSnackbar('Demo report complete. No real data was uploaded.');
-			this.reset();
-			return true;
 		}
 		const attributes = games[this.year]?.pitScoutingAttributes ?? {};
 		const data: Record<string, unknown> = {};
@@ -185,6 +196,14 @@ class PitStore {
 				data[field.id] = value;
 			}
 		}
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID || !demoData.isTeam(teamNumber)) return false;
+			demoData.savePit(teamNumber, data);
+			showSnackbar('Demo pit report saved locally. No real data was uploaded.');
+			this.reset();
+			return true;
+		}
+		if (!user || eventId === DEMO_EVENT_ID) return false;
 		this.isSubmitting = true;
 		try {
 			await OfflineQueue.saveUnsentGameData({

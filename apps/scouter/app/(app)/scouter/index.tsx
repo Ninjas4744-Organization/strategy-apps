@@ -15,18 +15,18 @@ import {useEffect, useMemo} from "react";
 export default observer(function ScouterIndex() {
 	const {events, isLoading} = eventsStore;
 	const router = useRouter();
-	const {signOut, user} = userStore;
+	const {signOut, user, isDemo} = userStore;
 	const allEventsList = useMemo(() => Object.values(events).filter(event => event.id && event.id !== 'undefined'), [events]);
 	const eventIds = useMemo(() => allEventsList.map(event => event.id), [allEventsList]);
 	const eventsList = allEventsList.filter(event =>
 		event.active !== false
-		&& (user?.isAnonymous || eventReportAccessStore.canReport(event.id))
+		&& (isDemo || eventReportAccessStore.canReport(event.id))
 	);
 
 	useEffect(() => {
 		eventReportAccessStore.subscribeForEvents(eventIds);
 		return () => eventReportAccessStore.unsubscribe();
-	}, [eventIds, user?.uid, user?.isAnonymous]);
+	}, [eventIds, user?.uid, isDemo]);
 
 	if (isLoading || eventReportAccessStore.isLoading)
 		return <Loading/>;
@@ -36,7 +36,7 @@ export default observer(function ScouterIndex() {
 			<Stack.Screen options={{headerShown: false}}/>
 			<ScreenHeader
 				title="Events"
-				right={<HeaderButtons buttons={[{onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'}]}/>} />
+				right={<HeaderButtons buttons={[isDemo && {onPress: () => router.replace('/(app)/demo'), icon: 'arrow-back'}, {onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'}]}/>} />
 			<PendingReports />
 			<PwaReadiness />
 			<EventsList

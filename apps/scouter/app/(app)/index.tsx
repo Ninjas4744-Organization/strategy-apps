@@ -4,19 +4,16 @@ import userStore from "@/lib/stores/userStore";
 import {Loading} from "@ninjas-strategy/ui";
 
 export default observer(function AppIndex() {
-	const {user, userData, isAdmin, isLoading, isProfileLoading} = userStore;
+	const {user, userData, isDemo, isAdmin, isLoading, isProfileLoading} = userStore;
 
 	if (isLoading || isProfileLoading) {
 		return <Loading />;
 	}
 
-	if (!user) {
-		return <Redirect href="/" />;
-	}
-
-	if (user.isAnonymous) {
+	if (isDemo) {
 		return <Redirect href="/(app)/demo" />;
 	}
+	if (!user) return <Redirect href="/" />;
 
 	if (!userData) {
 		return <Loading />;

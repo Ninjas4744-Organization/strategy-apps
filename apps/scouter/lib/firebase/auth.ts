@@ -38,6 +38,5 @@ export {
 	onAuthStateChanged,
 	signOut,
 	createUserWithEmailAndPassword,
-	signInWithEmailAndPassword, signInAnonymously,
-	deleteUser,
+	signInWithEmailAndPassword,
 } from 'firebase/auth';

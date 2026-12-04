@@ -7,6 +7,8 @@ import {games, Team as TeamCalculation} from "@ninjas-strategy/frc-games";
 import {combineLatest, type Subscription} from "rxjs";
 import {observeCollection, observeDoc} from "@/lib/utilities";
 import {showSnackbar} from "@ninjas-strategy/ui";
+import {DEMO_EVENT_ID, demoData} from "@/lib/demo/data";
+import userStore from "@/lib/stores/userStore";
 
 export class Team extends TeamCalculation implements Model {
 	games: Game[] = [];
@@ -57,6 +59,16 @@ export class Team extends TeamCalculation implements Model {
 	subscribe() {
 		this.subscribers++;
 		if (this.subscription) return;
+		if (this.eventId === DEMO_EVENT_ID) {
+			this.subscription = demoData.observeTeam(this.id).subscribe(data => runInAction(() => {
+				this.pitData = data.pit;
+				this.games = data.games.map(report => Game.fromMap(report.id, games[this.eventYear], {...data.pit, ...report.data()}))
+					.sort((a, b) => Number(a.gameNumber) - Number(b.gameNumber));
+				this.isLoading = false;
+			}));
+			return;
+		}
+		if (userStore.isDemo || !userStore.user) return;
 
 		const gamesRef = collection(db, 'events', this.eventId, 'teams', this.id, 'games');
 		const pitRef = doc(db, 'events', this.eventId, 'pit', this.id);

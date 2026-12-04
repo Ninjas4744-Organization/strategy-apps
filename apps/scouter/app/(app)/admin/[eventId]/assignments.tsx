@@ -1,4 +1,5 @@
-import {useContext} from "react";
+import {useCallback, useContext} from "react";
+import {useFocusEffect} from "expo-router";
 import {ScrollView} from "react-native";
 import styled from "styled-components/native";
 import {observer} from "mobx-react-lite";
@@ -8,7 +9,7 @@ import assignmentsStore from "@/lib/stores/assignmentsStore";
 import teamUsersStore from "@/lib/stores/teamUsersStore";
 import eventActiveUsersStore from "@/lib/stores/eventActiveUsersStore";
 import eventMatchesStore from "@/lib/stores/eventMatchesStore";
-import {Loader} from "@/lib/components/Loader";
+import userStore from "@/lib/stores/userStore";
 import {type Assignment} from "@/lib/models/Assignment";
 
 const UNASSIGNED_VALUE = "__unassigned__";
@@ -50,6 +51,7 @@ const assignmentStatusColor = (status: AssignmentStatus) => {
 };
 
 const assignmentStatusDetail = (assignment: Assignment) => {
+	if (userStore.isDemo) return "Demo assignment · no notifications";
 	if (assignment.notificationError) {
 		return assignment.notificationResult
 			? `Last send failed: ${assignment.notificationResult}`
@@ -70,6 +72,18 @@ const assignmentStatusDetail = (assignment: Assignment) => {
 export default observer(function AssignmentsPage() {
 	const eventStore = useContext(EventContext) as EventStore;
 	const eventId = eventStore.eventId;
+	useFocusEffect(useCallback(() => {
+		assignmentsStore.subscribeForEvent(eventId);
+		teamUsersStore.subscribeForCurrentTeam();
+		eventActiveUsersStore.subscribeForEvent(eventId);
+		eventMatchesStore.subscribeForEvent(eventId);
+		return () => {
+			assignmentsStore.unsubscribe();
+			teamUsersStore.unsubscribe();
+			eventActiveUsersStore.unsubscribe();
+			eventMatchesStore.unsubscribe();
+		};
+	}, [eventId]));
 	const qualificationMatches = eventMatchesStore.qualificationMatchesList;
 	const isScheduleLoading = eventMatchesStore.isLoading;
 	const scheduleError = eventMatchesStore.error;
@@ -152,10 +166,6 @@ export default observer(function AssignmentsPage() {
 	};
 
 	return <>
-		<Loader subscribe={() => assignmentsStore.subscribeForEvent(eventId)} unsubscribe={assignmentsStore.unsubscribe} />
-		<Loader subscribe={teamUsersStore.subscribeForCurrentTeam} unsubscribe={teamUsersStore.unsubscribe} />
-		<Loader subscribe={() => eventActiveUsersStore.subscribeForEvent(eventId)} unsubscribe={eventActiveUsersStore.unsubscribe} />
-		<Loader subscribe={() => eventMatchesStore.subscribeForEvent(eventId)} unsubscribe={eventMatchesStore.unsubscribe} />
 		<ScrollView>
 			<PageHeader>
 				<Title>Scouting Assignments</Title>
@@ -215,7 +225,7 @@ export default observer(function AssignmentsPage() {
 					<Row>
 						<SectionCopy>
 							<Title>Qualification Schedule</Title>
-							<Subtitle>{qualificationMatches.length} matches from Firestore</Subtitle>
+							<Subtitle>{qualificationMatches.length} {userStore.isDemo ? "sample matches" : "matches from Firestore"}</Subtitle>
 						</SectionCopy>
 						<FlexGrow />
 						<SimpleButton onPress={() => eventMatchesStore.subscribeForEvent(eventId)}>

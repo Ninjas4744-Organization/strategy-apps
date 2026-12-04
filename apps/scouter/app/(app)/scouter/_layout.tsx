@@ -7,18 +7,18 @@ import userStore from "@/lib/stores/userStore";
 
 export default observer(function ScouterLayout() {
 	const {isLoading, subscribe, unsubscribe} = eventsStore;
-	const {user, userData, isAdmin, isProfileLoading} = userStore;
+	const {user, userData, isDemo, isAdmin, isProfileLoading} = userStore;
 	const {appTheme} = useThemeBundle();
 
 	useEffect(() => {
 		subscribe();
 		return () => unsubscribe();
-	}, [subscribe, unsubscribe, user?.uid, user?.isAnonymous, userData?.type, userData?.team]);
+	}, [subscribe, unsubscribe, user?.uid, isDemo, userData?.type, userData?.team]);
 
-	if (!user?.isAnonymous && (isProfileLoading || !userData))
+	if (!isDemo && (isProfileLoading || !userData))
 		return <Loading />;
 
-	if (isAdmin && !user?.isAnonymous) {
+	if (isAdmin && !isDemo) {
 		return <Redirect href="/(app)/admin" />;
 	}
 

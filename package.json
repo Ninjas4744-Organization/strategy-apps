@@ -10,7 +10,7 @@
 		"dev:scouter:emulator:android-device": "bun tools/scripts/run-expo-emulator.mjs android-device",
 		"dev:scouter:emulator:iphone": "bun tools/scripts/run-expo-emulator.mjs iphone",
 		"dev:scouter:dev-client:iphone": "bun tools/scripts/run-iphone-dev-client-stack.mjs",
-		"scouter:test": "bun test tests/scouter-report-queue.test.ts tests/scouter-scoring.test.ts tests/scouter-match-draft.test.ts tests/scouter-pwa.test.ts tests/scouter-cloudflare.test.ts",
+		"scouter:test": "bun test tests/scouter-report-queue.test.ts tests/scouter-scoring.test.ts tests/scouter-match-draft.test.ts tests/scouter-pwa.test.ts tests/scouter-cloudflare.test.ts tests/scouter-demo.test.ts",
 		"scouter:typecheck": "tsc --noEmit -p apps/scouter/tsconfig.json && tsc --noEmit -p packages/frc-games/tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json",
 		"scouter:lint": "eslint apps/scouter packages/frc-games packages/ui --ext .ts,.tsx",
 		"scouter:check": "bun run scouter:typecheck && bun run scouter:lint && bun run scouter:test",

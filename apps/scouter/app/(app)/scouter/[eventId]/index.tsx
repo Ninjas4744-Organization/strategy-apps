@@ -15,7 +15,6 @@ import pitStore from "@/lib/stores/pitStore";
 import assignmentsStore from "@/lib/stores/assignmentsStore";
 import eventActiveUsersStore from "@/lib/stores/eventActiveUsersStore";
 import eventMatchesStore from "@/lib/stores/eventMatchesStore";
-import userStore from "@/lib/stores/userStore";
 import styled from "styled-components/native";
 
 type GameInputFormData = {
@@ -49,7 +48,7 @@ export default observer(function ScouterIndex() {
 	const event = eventId ? eventsStore.events[eventId] : undefined;
 	const hasTeams = !!event?.teams?.length;
 	const hasPitScouting = !!(event && games[event.year]?.pitScoutingAttributes);
-	const canSubmitReports = !!event && !!games[event.year] && (!!userStore.user?.isAnonymous || (event.active !== false && eventActiveUsersStore.isCurrentUserActive));
+	const canSubmitReports = !!event && !!games[event.year] && (event.active !== false && eventActiveUsersStore.isCurrentUserActive);
 	const hasQualificationSchedule = eventMatchesStore.qualificationMatchesList.length > 0;
 	const hasPracticeSchedule = eventMatchesStore.practiceMatchesList.length > 0;
 
@@ -82,7 +81,7 @@ export default observer(function ScouterIndex() {
 			return;
 		}
 
-		if (!eventActiveUsersStore.isCurrentUserActive && !userStore.user?.isAnonymous) {
+		if (!eventActiveUsersStore.isCurrentUserActive) {
 			showSnackbar('You are not active for this event.');
 		}
 	};

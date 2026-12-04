@@ -12,7 +12,7 @@ import styled from "styled-components/native";
 export default observer(function AdminIndex() {
 	const {events, isLoading} = eventsStore;
 	const router = useRouter();
-	const {signOut, userData} = userStore;
+	const {signOut, userData, isDemo} = userStore;
 
 	if (isLoading)
 		return <Loading />;
@@ -24,6 +24,7 @@ export default observer(function AdminIndex() {
 				title="Events"
 				right={<HeaderButtons
 					buttons={[
+						isDemo && {onPress: () => router.replace('/(app)/demo'), icon: 'arrow-back'},
 						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/addEvent'), icon: 'add'},
 						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/registrationCodes'), icon: 'person-add'},
 						{onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'},

@@ -222,6 +222,7 @@ const LoginForm = observer(() => {
 						);
 					})}
 				</SandboxList>
+				<BeautifulButton label="Try our app" icon="try" onPress={handleDemoLogin} />
 			</Section>
 		);
 	}

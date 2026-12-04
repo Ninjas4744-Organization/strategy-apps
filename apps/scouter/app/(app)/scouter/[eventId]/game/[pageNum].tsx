@@ -28,11 +28,11 @@ export default observer(function TeleopPage() {
 	const pageNum = Array.isArray(pageNumParam) ? pageNumParam[0] : pageNumParam;
 	const {data, updateValue, matchType, isSubmitting, hasDraft} = gameStore;
 	const {events} = eventsStore;
-	const uid = userStore.user?.uid;
+	const uid = userStore.sessionId;
 	const validDraft = hasDraft && gameStore.draftEventId === eventId && gameStore.draftOwnerId === uid;
 	const [restoring, setRestoring] = useState(!validDraft);
 	useEffect(() => {
-		if (validDraft || !uid || !eventId || userStore.user?.isAnonymous) {
+		if (validDraft || !uid || !eventId || userStore.isDemo) {
 			setRestoring(false);
 			return;
 		}
@@ -47,7 +47,7 @@ export default observer(function TeleopPage() {
 		};
 	}, [eventId, uid, validDraft]);
 
-	usePreventDraftLoss(pageNum === "0" && (hasDraft || isSubmitting), () => gameStore.hasDraft, () => gameStore.reset(), () => gameStore.isSubmitting, userStore.user?.isAnonymous ? undefined : () => gameStore.persistDraft());
+	usePreventDraftLoss(pageNum === "0" && (hasDraft || isSubmitting), () => gameStore.hasDraft, () => gameStore.reset(), () => gameStore.isSubmitting, userStore.isDemo ? undefined : () => gameStore.persistDraft());
 
 	const event = eventId ? events[eventId] : undefined;
 

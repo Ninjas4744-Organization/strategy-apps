@@ -1,5 +1,5 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {collection, query, where, DocumentData, QueryDocumentSnapshot} from "firebase/firestore";
+import {collection, query, where} from "firebase/firestore";
 import {type Subscription} from "rxjs";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {db} from "@/lib/firebase/firestore";
@@ -7,6 +7,8 @@ import {UserData} from "@/lib/interfaces/UserData";
 import {UserType} from "@/lib/interfaces/UserType";
 import userStore from "@/lib/stores/userStore";
 import {observeCollection} from "@/lib/utilities";
+import type {CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
+import {demoData} from "@/lib/demo/data";
 
 export type TeamUser = UserData & {
 	id: string;
@@ -39,7 +41,7 @@ class TeamUsersStore {
 		this.isLoading = false;
 	}
 
-	applyUsers(docs: QueryDocumentSnapshot<DocumentData>[]) {
+	applyUsers(docs: CachedCollectionDoc[]) {
 		const nextUsers: TeamUsers = {};
 		for (const userDoc of docs) {
 			const data = userDoc.data() as UserData;
@@ -54,6 +56,10 @@ class TeamUsersStore {
 
 	subscribeForCurrentTeam() {
 		this.unsubscribe();
+		if (userStore.isDemo) {
+			this.subscription = demoData.observe("users").subscribe(docs => runInAction(() => this.applyUsers(docs)));
+			return;
+		}
 
 		const team = userStore.userData?.team;
 		if (!team) {

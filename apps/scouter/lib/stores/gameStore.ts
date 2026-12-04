@@ -5,6 +5,7 @@ import userStore from "@/lib/stores/userStore";
 import {matchDraftStorage} from "@/lib/firebase/matchDraftStorage";
 import type {MatchDraft} from "@/lib/matchDraft";
 import {games, initGameData} from "@ninjas-strategy/frc-games";
+import {DEMO_EVENT_ID, DEMO_YEAR, demoData} from "@/lib/demo/data";
 
 
 export const MAX_TEAM_NUMBER = 20000;
@@ -49,7 +50,7 @@ class GameStore {
 
 	reset() {
 		const draft = this.getDraft();
-		if (draft && !userStore.user?.isAnonymous) {
+		if (draft && draft.eventId !== DEMO_EVENT_ID) {
 			void matchDraftStorage.remove(draft).catch(() => showSnackbar('Could not clear the saved match draft.'));
 		}
 		this.draftId = "";
@@ -76,17 +77,18 @@ class GameStore {
 
 	async startGame(eventId: string, teamNumber: string, gameNumber: string, year: number, matchType: MatchType = "qualification") {
 		if (this.isOpening || this.isSubmitting) return false;
-		const user = userStore.user;
-		if (!user || !games[year]) return false;
+		const ownerId = userStore.sessionId;
+		const isDemo = userStore.isDemo;
+		if (!ownerId || !games[year] || (isDemo ? eventId !== DEMO_EVENT_ID || year !== DEMO_YEAR || !demoData.isTeam(teamNumber) : eventId === DEMO_EVENT_ID)) return false;
 		this.isOpening = true;
 		try {
 			const proposed: MatchDraft = {
 				id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-				ownerId: user.uid, eventId, teamNumber, gameNumber, year, matchType,
+				ownerId, eventId, teamNumber, gameNumber, year, matchType,
 				data: initGameData(year),
 			};
-			const draft = user.isAnonymous ? proposed : await matchDraftStorage.begin(proposed);
-			if (userStore.user?.uid !== user.uid) return false;
+			const draft = isDemo ? proposed : await matchDraftStorage.begin(proposed);
+			if (userStore.sessionId !== ownerId) return false;
 			runInAction(() => {
 				this.hasDraft = true;
 				this.draftId = draft.id;
@@ -114,7 +116,7 @@ class GameStore {
 		if (this.isSubmitting) return;
 		this.data[field] = value;
 		const draft = this.getDraft();
-		if (draft && !userStore.user?.isAnonymous) {
+		if (draft && draft.eventId !== DEMO_EVENT_ID && draft.ownerId === userStore.sessionId) {
 			void matchDraftStorage.save(draft).catch(() => {
 				if (!this.warnedDraftSave) {
 					this.warnedDraftSave = true;
@@ -126,7 +128,7 @@ class GameStore {
 
 	async persistDraft(): Promise<boolean> {
 		const draft = this.getDraft();
-		if (!draft || userStore.user?.isAnonymous) return false;
+		if (!draft || draft.eventId === DEMO_EVENT_ID || draft.ownerId !== userStore.sessionId) return false;
 		try {
 			await matchDraftStorage.save(draft);
 			return true;
@@ -138,21 +140,23 @@ class GameStore {
 
 	async submitToFirebase(eventId: string): Promise<boolean> {
 		if (this.isSubmitting) return false;
-		if (!this.hasDraft || !eventId || this.draftEventId !== eventId || this.draftOwnerId !== userStore.user?.uid || !games[this.year] ||
+		if (!this.hasDraft || !eventId || this.draftEventId !== eventId || this.draftOwnerId !== userStore.sessionId || !games[this.year] ||
 			!isValidNumber(this.teamNumber, MAX_TEAM_NUMBER) ||
 			!isValidNumber(this.gameNumber, MAX_QUALIFICATION_MATCH_NUMBER)) {
 			showSnackbar('Invalid team, event or match number.');
 			return false;
 		}
-		const user = userStore.user;
-		if (!user) {
-			showSnackbar('Sign in before submitting your report.');
-			return false;
-		}
-		if (user.isAnonymous) {
-			showSnackbar('Demo report complete. No real data was uploaded.');
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID || !demoData.isTeam(this.teamNumber)) return false;
+			demoData.saveGame(this.teamNumber, this.draftId, {...this.data, team_number: Number(this.teamNumber), game_number: Number(this.gameNumber), match_type: this.matchType});
+			showSnackbar('Demo report saved locally. No real data was uploaded.');
 			this.reset();
 			return true;
+		}
+		const user = userStore.user;
+		if (!user || eventId === DEMO_EVENT_ID) {
+			showSnackbar('Sign in before submitting your report.');
+			return false;
 		}
 
 		this.isSubmitting = true;

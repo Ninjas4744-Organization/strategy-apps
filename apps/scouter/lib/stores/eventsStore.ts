@@ -9,6 +9,7 @@ import {TBA} from "@/lib/hooks/tba";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {type Subscription} from "rxjs";
 import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
+import {demoData} from "@/lib/demo/data";
 
 type Events = {
 	[eventId: string]: Event;
@@ -61,21 +62,21 @@ class EventsStore {
 		}
 
 		const userData = userStore.userData;
-		if (!userData && !userStore.user?.isAnonymous) {
+		if (userStore.isDemo) {
+			this.subscription = demoData.observe("events").subscribe(docs => runInAction(() => this.applyEvents(docs)));
+			return;
+		}
+		if (!userStore.user || !userData) {
 			this.reset();
 			return;
 		}
 
 		let eventsRef = query(collection(db, 'events'));
-		if (userStore.user?.isAnonymous) {
-			eventsRef = query(eventsRef, where('event_code', '==', 'demo'));
-		} else if (userData?.type !== UserType.APP_ADMIN) {
+		if (userData.type !== UserType.APP_ADMIN) {
 			eventsRef = query(eventsRef, where('teams', 'array-contains', `frc${userData?.team}`));
 		}
 
-		if (!userStore.user?.isAnonymous) {
-			eventsRef = query(eventsRef, where('event_code', '!=', 'demo'));
-		}
+		eventsRef = query(eventsRef, where('event_code', '!=', 'demo'));
 
 		this.isLoading = true;
 		const $events = observeCachedCollection(eventsRef, userStore.user?.uid ?? "", `events:${userData?.type ?? "demo"}:${userData?.team ?? ""}`);
@@ -104,6 +105,7 @@ class EventsStore {
 	}
 
 	async createEvent(eventData: TBAEventSimple, router: RouterLike) {
+		if (userStore.isDemo) return;
 		if (this.isCreating) return;
 		this.isCreating = true;
 		try {
@@ -126,6 +128,7 @@ class EventsStore {
 	}
 
 	async setEventActive(eventId: string, active: boolean) {
+		if (userStore.isDemo) return;
 		try {
 			await updateDoc(doc(db, 'events', eventId), {active});
 			showSnackbar(active ? 'Event reopened for reports.' : 'Event closed for new reports.');

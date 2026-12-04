@@ -1,13 +1,14 @@
 import {action, computed, makeObservable, observable, runInAction} from "mobx";
-import {collection, doc, DocumentData, QueryDocumentSnapshot, serverTimestamp, setDoc} from "firebase/firestore";
+import {collection, doc, serverTimestamp, setDoc} from "firebase/firestore";
 import {type Subscription} from "rxjs";
 import {db} from "@/lib/firebase/firestore";
 import {observeCollection} from "@/lib/utilities";
-import {observeCachedDoc} from "@/lib/firebase/scoutingCache";
+import {observeCachedDoc, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
 import {UserType} from "@/lib/interfaces/UserType";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import userStore from "@/lib/stores/userStore";
 import {type TeamUser} from "@/lib/stores/teamUsersStore";
+import {DEMO_EVENT_ID, DEMO_SCOUT_ID, demoData} from "@/lib/demo/data";
 
 type EventActiveUser = {
 	id: string;
@@ -45,7 +46,7 @@ class EventActiveUsersStore {
 		this.isLoading = false;
 	}
 
-	applyActiveUsers(docs: QueryDocumentSnapshot<DocumentData>[]) {
+	applyActiveUsers(docs: CachedCollectionDoc[]) {
 		const nextActiveUsers: EventActiveUsers = {};
 		for (const activeUserDoc of docs) {
 			const data = activeUserDoc.data();
@@ -70,7 +71,12 @@ class EventActiveUsersStore {
 		}
 
 		const uid = userStore.user?.uid;
-		if (userStore.user?.isAnonymous) return;
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID) return;
+			this.subscription = demoData.observe("activeUsers").subscribe(docs => runInAction(() => this.applyActiveUsers(docs)));
+			return;
+		}
+		if (!uid || eventId === DEMO_EVENT_ID) return;
 		this.isLoading = true;
 		if (uid && userStore.userData?.type === UserType.SCOUTER) {
 			this.subscription = observeCachedDoc(doc(db, 'events', eventId, 'activeUsers', uid), uid).subscribe({
@@ -106,6 +112,11 @@ class EventActiveUsersStore {
 	}
 
 	async setUserActive(eventId: string, user: TeamUser, active: boolean) {
+		if (userStore.isDemo) {
+			if (eventId === DEMO_EVENT_ID) demoData.setActiveUser(user.id, active);
+			return;
+		}
+		if (eventId === DEMO_EVENT_ID || !userStore.user) return;
 		try {
 			await setDoc(doc(db, 'events', eventId, 'activeUsers', user.id), {
 				active,
@@ -127,7 +138,7 @@ class EventActiveUsersStore {
 	}
 
 	get isCurrentUserActive() {
-		const userId = userStore.user?.uid;
+		const userId = userStore.isDemo ? DEMO_SCOUT_ID : userStore.user?.uid;
 		return !!userId && this.activeUsers[userId]?.active === true;
 	}
 }

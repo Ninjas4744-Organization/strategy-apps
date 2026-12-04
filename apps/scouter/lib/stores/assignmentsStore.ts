@@ -7,6 +7,7 @@ import {Assignment} from "@/lib/models/Assignment";
 import userStore from "@/lib/stores/userStore";
 import {observeCollection} from "@/lib/utilities";
 import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
+import {DEMO_EVENT_ID, DEMO_SCOUT_ID, DEMO_TEAM, demoData} from "@/lib/demo/data";
 
 type Assignments = {
 	[assignmentId: string]: Assignment;
@@ -94,6 +95,18 @@ class AssignmentsStore {
 
 		this.subscribedEventId = eventId;
 		this.isLoading = true;
+		if (userStore.isDemo) {
+			if (eventId !== DEMO_EVENT_ID) {
+				this.reset();
+				return;
+			}
+			this.subscription = demoData.observe("assignments").subscribe(docs => runInAction(() => this.applyAssignments(eventId, docs)));
+			return;
+		}
+		if (!userStore.user || !userStore.userData || eventId === DEMO_EVENT_ID) {
+			this.reset();
+			return;
+		}
 		const assignmentsCollection = collection(db, 'events', eventId, 'assignments');
 		const assignmentsRef = userStore.userData?.type === 'app_admin'
 			? query(assignmentsCollection)
@@ -128,8 +141,12 @@ class AssignmentsStore {
 			userTeam: userStore.userData?.team,
 		});
 		this.unsubscribe();
+		if (userStore.isDemo) {
+			if (eventId === DEMO_EVENT_ID) this.subscription = demoData.observe("assignments").subscribe(docs => runInAction(() => this.applyAssignments(eventId, docs.filter(doc => doc.data().scouter_id === DEMO_SCOUT_ID))));
+			return;
+		}
 		const scouterId = userStore.user?.uid;
-		if (!eventId || !scouterId) {
+		if (!eventId || !scouterId || eventId === DEMO_EVENT_ID) {
 			this.reset();
 			return;
 		}
@@ -180,11 +197,11 @@ class AssignmentsStore {
 			userType: userStore.userData?.type,
 			userTeam: userStore.userData?.team,
 		});
-		if (!userStore.user) {
+		if (!userStore.user && !userStore.isDemo) {
 			showSnackbar('You must be signed in to create assignments');
 			return;
 		}
-		if (!userStore.userData) {
+		if (!userStore.userData && !userStore.isDemo) {
 			showSnackbar('Your user profile is still loading');
 			return;
 		}
@@ -200,6 +217,17 @@ class AssignmentsStore {
 			showSnackbar(`${normalizedAssignment.scouterName} is already assigned for match ${normalizedAssignment.matchNumber}`);
 			return;
 		}
+		if (userStore.isDemo) {
+			if (eventId === DEMO_EVENT_ID) {
+				demoData.setAssignment(assignmentIdFor(normalizedAssignment.matchNumber, normalizedAssignment.teamNumber), {
+					owning_team: DEMO_TEAM, team_number: normalizedAssignment.teamNumber, match_number: normalizedAssignment.matchNumber,
+					scouter_id: normalizedAssignment.scouterId, scouter_name: normalizedAssignment.scouterName,
+				});
+				showSnackbar('Demo assignment created locally.');
+			}
+			return;
+		}
+		if (!userStore.user || !userStore.userData || eventId === DEMO_EVENT_ID) return;
 
 		try {
 			const assignmentRef = doc(db, 'events', eventId, 'assignments', assignmentIdFor(normalizedAssignment.matchNumber, normalizedAssignment.teamNumber));
@@ -253,6 +281,14 @@ class AssignmentsStore {
 			showSnackbar(`${normalizedAssignment.scouterName} is already assigned for match ${normalizedAssignment.matchNumber}`);
 			return;
 		}
+		if (userStore.isDemo) {
+			if (eventId === DEMO_EVENT_ID) demoData.setAssignment(assignmentId, {
+				team_number: normalizedAssignment.teamNumber, match_number: normalizedAssignment.matchNumber,
+				scouter_id: normalizedAssignment.scouterId, scouter_name: normalizedAssignment.scouterName,
+			});
+			return;
+		}
+		if (!userStore.user || eventId === DEMO_EVENT_ID) return;
 
 		try {
 			const assignmentRef = doc(db, 'events', eventId, 'assignments', assignmentId);
@@ -288,6 +324,11 @@ class AssignmentsStore {
 	}
 
 	async deleteAssignment(eventId: string, assignmentId: string) {
+		if (userStore.isDemo) {
+			if (eventId === DEMO_EVENT_ID) demoData.setAssignment(assignmentId, null);
+			return;
+		}
+		if (!userStore.user || eventId === DEMO_EVENT_ID) return;
 		try {
 			console.log('[AssignmentsStore] deleteAssignment:start', {eventId, assignmentId});
 			await deleteDoc(doc(db, 'events', eventId, 'assignments', assignmentId));

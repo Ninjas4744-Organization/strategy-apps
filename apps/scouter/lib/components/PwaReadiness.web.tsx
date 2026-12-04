@@ -9,7 +9,7 @@ export const PwaReadiness = observer(function PwaReadiness({eventId}: {eventId?:
 	const pwa = usePwaStatus();
 	const uid = userStore.user?.uid;
 	const profile = userStore.userData;
-	const isDemo = userStore.user?.isAnonymous === true;
+	const isDemo = userStore.isDemo;
 	const [eventReady, setEventReady] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	useEffect(() => {

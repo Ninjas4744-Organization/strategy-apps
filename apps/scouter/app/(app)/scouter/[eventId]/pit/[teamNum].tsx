@@ -20,11 +20,11 @@ export default observer(function ScouterEvent() {
 	const game = event ? games[event.year] : null;
 	const {pitScoutingAttributes} = game || {};
 	const {data, updateValue, isSubmitting, hasDraft} = pitStore;
-	const uid = userStore.user?.uid;
+	const uid = userStore.sessionId;
 	const validDraft = hasDraft && pitStore.draftEventId === eventId && pitStore.draftTeamNumber === teamNum && pitStore.draftOwnerId === uid;
 	const [restoring, setRestoring] = useState(!validDraft);
 	useEffect(() => {
-		if (validDraft || !eventId || !teamNum || !uid || userStore.user?.isAnonymous) {
+		if (validDraft || !eventId || !teamNum || !uid || userStore.isDemo) {
 			setRestoring(false);
 			return;
 		}
@@ -39,7 +39,7 @@ export default observer(function ScouterEvent() {
 		};
 	}, [eventId, teamNum, uid, validDraft]);
 
-	usePreventDraftLoss(hasDraft || isSubmitting, () => pitStore.hasDraft, () => pitStore.reset(), () => pitStore.isSubmitting, userStore.user?.isAnonymous ? undefined : () => pitStore.persistDraft());
+	usePreventDraftLoss(hasDraft || isSubmitting, () => pitStore.hasDraft, () => pitStore.reset(), () => pitStore.isSubmitting, userStore.isDemo ? undefined : () => pitStore.persistDraft());
 
 	if (restoring && !validDraft) return <Loading />;
 	if (!eventId || !teamNum || !event || !game || !pitScoutingAttributes || !validDraft) {

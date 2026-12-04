@@ -78,6 +78,7 @@ class RegistrationCodesStore {
 	}
 
 	async generateRegistrationCode(team: number) {
+		if (userStore.isDemo || !userStore.isAppAdmin) return;
 		try {
 			const registrationCodesRef = doc(db, 'registration_codes', team.toString());
 

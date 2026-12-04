@@ -8,7 +8,6 @@ import gameStore, {MAX_QUALIFICATION_MATCH_NUMBER} from "@/lib/stores/gameStore"
 import eventsStore from "@/lib/stores/eventsStore";
 import eventActiveUsersStore from "@/lib/stores/eventActiveUsersStore";
 import eventMatchesStore from "@/lib/stores/eventMatchesStore";
-import userStore from "@/lib/stores/userStore";
 import {games} from "@ninjas-strategy/frc-games";
 import {type EventMatch, type EventMatchStatus} from "@/lib/models/EventMatch";
 
@@ -36,7 +35,7 @@ export default observer(function ScouterMatchSelector() {
 	const matchType: MatchType = matchTypeParamString === "practice" ? "practice" : "qualification";
 	const event = eventId ? eventsStore.events[eventId] : undefined;
 	const matches = matchType === "practice" ? eventMatchesStore.practiceMatchesList : eventMatchesStore.qualificationMatchesList;
-	const canSubmitReports = !!event && !!games[event.year] && (!!userStore.user?.isAnonymous || (event.active !== false && eventActiveUsersStore.isCurrentUserActive));
+	const canSubmitReports = !!event && !!games[event.year] && (event.active !== false && eventActiveUsersStore.isCurrentUserActive);
 
 	useFocusEffect(useCallback(() => {
 		if (!eventId || eventId === "undefined") {
@@ -57,7 +56,7 @@ export default observer(function ScouterMatchSelector() {
 			return;
 		}
 
-		if (!eventActiveUsersStore.isCurrentUserActive && !userStore.user?.isAnonymous) {
+		if (!eventActiveUsersStore.isCurrentUserActive) {
 			showSnackbar("You are not active for this event.");
 		}
 	};

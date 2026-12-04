@@ -61,7 +61,7 @@ export default observer(function Root() {
 });
 
 const RootNavigator = observer(function () {
-	const {user, isLoading, isRegistering} = userStore;
+	const {isConnected, isLoading, isRegistering} = userStore;
 	const {appTheme, mode} = useThemeBundle();
 
 	if (isLoading) return <Loading />;
@@ -78,7 +78,7 @@ const RootNavigator = observer(function () {
 							backgroundColor: 'transparent',
 						},
 					}}>
-					<Stack.Protected guard={!user || isRegistering}>
+					<Stack.Protected guard={!isConnected || isRegistering}>
 						<Stack.Screen name="index" options={{headerShown: false}}/>
 						<Stack.Screen name="register/enter-code" options={{headerTitle: 'Register', headerBackButtonDisplayMode: 'minimal'}}/>
 						<Stack.Screen
@@ -91,7 +91,7 @@ const RootNavigator = observer(function () {
 								};
 							}}/>
 					</Stack.Protected>
-					<Stack.Protected guard={!!user && !isRegistering}>
+					<Stack.Protected guard={isConnected && !isRegistering}>
 						<Stack.Screen name="(app)" options={{gestureEnabled: false, headerShown: false}}/>
 					</Stack.Protected>
 				</Stack>

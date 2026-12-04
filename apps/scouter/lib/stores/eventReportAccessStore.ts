@@ -46,7 +46,7 @@ class EventReportAccessStore {
 		this.unsubscribe();
 
 		const userId = userStore.user?.uid;
-		if (!userId || userStore.user?.isAnonymous || eventIds.length === 0) {
+		if (!userId || userStore.isDemo || eventIds.length === 0) {
 			this.reset();
 			return;
 		}

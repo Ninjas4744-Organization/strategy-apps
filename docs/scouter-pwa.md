@@ -83,6 +83,8 @@ lookups require the online Worker and an authorized app-admin session.
 
 ## Offline behavior
 
+- **Try our app** opens an account-free demo with a bundled synthetic REBUILT event, matches, scouters, sample analytics and pit data. Both the admin and scouter views work without Firebase access. Demo edits and submissions stay in memory for the current session; reopening after a cold reload starts with the sample data again. No demo accounts or reports are created in Firebase.
+
 - The service worker precaches the application shell, JavaScript, fonts, images, manifest and icons; a deep link or cold start can load the SPA without reaching the website.
 - Firebase/auth and live API requests are never cached by the service worker. The data layer persists confirmed profile, event, schedule and assignments snapshots for the signed-in scout, plus unfinished match/pit drafts in account-scoped storage.
 - Both qualification/practice and pit reports can be started and submitted without a connection after the setup above. They are saved locally first and retried automatically when the app is open/foregrounded and connectivity returns. The queue is idempotent; supported browsers coordinate writes and upload runs across tabs using Web Locks.

@@ -9,6 +9,7 @@ import {UserType} from "@/lib/interfaces/UserType";
 import eventsStore from "@/lib/stores/eventsStore";
 import {observeCollection} from "@/lib/utilities";
 import {Subscription} from "rxjs";
+import {DEMO_EVENT_ID, demoData} from "@/lib/demo/data";
 
 type Teams = {
 	[id: number]: Team,
@@ -63,7 +64,7 @@ export class EventStore {
 			return;
 		}
 
-		if (userStore.userData?.type === UserType.SCOUTER && !userStore.user?.isAnonymous) {
+		if (userStore.userData?.type === UserType.SCOUTER && !userStore.isDemo) {
 			this.fail('You do not have permission to view this event.');
 			return;
 		}
@@ -80,6 +81,21 @@ export class EventStore {
 		}
 		this._isLoading = true;
 		this.error = undefined;
+		if (userStore.isDemo) {
+			if (this.eventId !== DEMO_EVENT_ID) {
+				this.fail('Demo event not found.');
+				return;
+			}
+			this.subscription = demoData.observe("teams").subscribe(teams => runInAction(() => {
+				this.teams = Object.fromEntries(teams.map(team => [Number(team.id), Team.fromMap(team.id, this.eventId, event.year, team.data())]));
+				this._isLoading = false;
+			}));
+			return;
+		}
+		if (!userStore.user || this.eventId === DEMO_EVENT_ID) {
+			this.fail('Event not available.');
+			return;
+		}
 		const $teams = observeCollection(collection(db, 'events', this.eventId, 'teams'));
 		this.subscription = $teams.subscribe({
 			next: teams => {

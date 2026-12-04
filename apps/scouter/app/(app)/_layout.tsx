@@ -6,7 +6,7 @@ import userStore from "@/lib/stores/userStore";
 import {NotificationTokenRegistrar} from "@/lib/components/NotificationTokenRegistrar";
 
 export default observer(function AppLayout() {
-	const {subscribe, unsubscribe, user, isLoading, isProfileLoading, userData, signOut} = userStore;
+	const {subscribe, unsubscribe, user, isDemo, isLoading, isProfileLoading, userData, signOut} = userStore;
 
 	useEffect(() => {
 		subscribe();
@@ -17,11 +17,11 @@ export default observer(function AppLayout() {
 		return <Loading />;
 	}
 
-	if (!user) {
+	if (!user && !isDemo) {
 		return <Redirect href="/" />;
 	}
 
-	if (!user.isAnonymous && !userData) {
+	if (!isDemo && !userData) {
 		if (isProfileLoading) return <Loading />;
 		return <StackWrapper>
 			<CardSurface style={{margin: 16, padding: 20, gap: 12}}>
@@ -37,15 +37,15 @@ export default observer(function AppLayout() {
 
 	return (
 		<StackWrapper>
-			<NotificationTokenRegistrar />
+			{!isDemo && <NotificationTokenRegistrar />}
 			<Stack
 				screenOptions={{
 					headerShown: false,
 					contentStyle: {backgroundColor: 'transparent'},
 				}}>
 				<Stack.Screen name="index" options={{gestureEnabled: false}} />
-				<Stack.Screen name="admin" options={{gestureEnabled: user.isAnonymous}} />
-				<Stack.Screen name="scouter" options={{gestureEnabled: user.isAnonymous}} />
+				<Stack.Screen name="admin" options={{gestureEnabled: isDemo}} />
+				<Stack.Screen name="scouter" options={{gestureEnabled: isDemo}} />
 				<Stack.Screen name="demo" options={{gestureEnabled: false}} />
 			</Stack>
 		</StackWrapper>

@@ -17,6 +17,7 @@ export const PendingReports = observer(function PendingReports() {
 	const [expanded, setExpanded] = useState(false);
 	const reports = OfflineQueue.reports.filter(report => report.scouter_id === userStore.user?.uid);
 	const otherCount = OfflineQueue.reports.length - reports.length;
+	if (userStore.isDemo) return null;
 	if (!reports.length && !otherCount && !OfflineQueue.storageError) return null;
 	const failed = reports.filter(report => report.queue_error);
 	return <Panel>
