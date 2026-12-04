@@ -7,7 +7,7 @@ import {runInNewContext} from "node:vm";
 import {preparePwa} from "../apps/scouter/scripts/prepare-pwa.mjs";
 
 const origin = "https://scouter.example";
-const index = "<!doctype html><html><head></head><body>Scouter</body></html>";
+const index = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" /></head><body>Scouter</body></html>';
 const font = "/assets/@expo/font.ttf";
 const canonicalFont = "/assets/%40expo/font.ttf";
 const asset = "/_expo/static/js/web/entry.js";
@@ -88,6 +88,17 @@ describe("PWA export and offline app shell", () => {
 			const first = await preparePwa(dir);
 			const html = await readFile(join(dir, "index.html"), "utf8");
 			expect(html).toContain('rel="manifest"');
+			// The SPA export ignores +html.tsx; the shipped shell must use the
+			// full viewport and paint both light and dark system safe areas.
+			expect(html.match(/name="viewport"/g)).toHaveLength(1);
+			expect(html).toContain("viewport-fit=cover");
+			expect(html).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"');
+			expect(html).toContain('media="(prefers-color-scheme: light)" content="#fbfaf7"');
+			expect(html).toContain('media="(prefers-color-scheme: dark)" content="#101827"');
+			expect(html).toContain("background-color: #fbfaf7");
+			expect(html).toContain("background-color: #101827");
+			expect(html).toContain("@media (display-mode: standalone)");
+			expect(html).toContain("html, body, #root { min-height: 100lvh; }");
 			expect(first.assets[canonicalFont]).toBe(sha("fake font"));
 			expect(first.assets["/index.html"]).toBe(sha(html));
 			expect((await preparePwa(dir)).version).toBe(first.version);

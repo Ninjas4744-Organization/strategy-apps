@@ -5,11 +5,42 @@ import {fileURLToPath} from "node:url";
 
 const templatePath = fileURLToPath(new URL("./service-worker.template.js", import.meta.url));
 const pwaHead = [
+  '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">',
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-title" content="Ninja Scouter">',
-  '<meta name="theme-color" content="#fbfaf7">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfaf7">',
+  '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101827">',
+  // Safari uses the document's solid background when it has to paint outside
+  // the viewport. The gradient also covers the shell before React mounts.
+  `<style id="scouter-pwa-background">
+      html, body {
+        margin: 0;
+        color-scheme: light;
+        background-color: #fbfaf7;
+      }
+      html {
+        background-image: linear-gradient(135deg, #fbfaf7, #e8f1f0, #edf0fa, #f7e9e3);
+      }
+      body { background-color: transparent; }
+      /* In standalone mode some iOS versions report a shorter percentage
+         height than the full-screen viewport when the status bar overlays it. */
+      @media (display-mode: standalone) {
+        html, body, #root { min-height: 100lvh; }
+      }
+      @media (prefers-color-scheme: dark) {
+        html, body {
+          color-scheme: dark;
+          background-color: #101827;
+        }
+        html {
+          background-image: linear-gradient(135deg, #101827, #172033, #26343f, #2b2338);
+        }
+        body { background-color: transparent; }
+      }
+    </style>`,
 ].join("\n    ");
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -26,8 +57,10 @@ export async function preparePwa(outputDir) {
   const index = join(dir, "index.html");
   let html = await readFile(index, "utf8");
   if (!html.includes("</head>")) throw Error("Expo single-page export must contain index.html with a head");
-  // Expo Router's default SPA export does not render app/+html.tsx.
+  // Expo Router's default SPA export does not render app/+html.tsx. Replace
+  // its default viewport rather than adding a second, conflicting meta tag.
   html = html.replace(/<!-- scouter-pwa:start -->[\s\S]*?<!-- scouter-pwa:end -->\s*/g, "");
+  html = html.replace(/<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>\s*/gi, "");
   html = html.replace("</head>", `<!-- scouter-pwa:start -->\n    ${pwaHead}\n    <!-- scouter-pwa:end -->\n  </head>`);
   await writeFile(index, html);
   const required = ["manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
