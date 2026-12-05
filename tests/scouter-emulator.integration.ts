@@ -6,6 +6,8 @@ import {getFirestore, connectFirestoreEmulator, doc, getDocFromServer, setDoc, u
 import {initializeApp as initializeAdmin, deleteApp as deleteAdmin} from "firebase-admin/app";
 import {getFirestore as getAdminFirestore} from "firebase-admin/firestore";
 import {uploadReport} from "../apps/scouter/lib/firebase/reportUpload";
+import {saveTeamHopperCapacity} from "../apps/scouter/lib/firebase/teamCapacity";
+import {Game, games} from "../packages/frc-games";
 import type {QueuedReport} from "../apps/scouter/lib/reportQueue";
 
 const projectId = process.env.GCLOUD_PROJECT ?? "demo-scouter-audit";
@@ -101,6 +103,35 @@ try {
 	await admin.upload({...pit, scouter_id: admin.uid, queue_id: "admin-pit", queued_at: Date.now() + 1000, max_ball_capacity: 12});
 	assert.equal((await getDocFromServer(pitRef)).data()?.max_ball_capacity, 12);
 	console.log("PASS: pit reports, stale edit protection, and team-admin pit editing");
+
+	const capacityRef = doc(admin.db, "events", eventId, "pit", "4744");
+	assert.equal((await getDocFromServer(capacityRef)).exists(), false);
+	await saveTeamHopperCapacity(admin.db, eventId, "4744", "20", admin.uid);
+	const capacityOnly = (await getDocFromServer(capacityRef)).data()!;
+	assert.equal(capacityOnly.max_ball_capacity, 20);
+	assert.equal(capacityOnly.defense_notes, undefined);
+	const shotReport = {teleop_fuel_scored: [{shotPct: 75, missCount: 2}], traversal_level: "Level 2"};
+	assert.equal(new Game(games[2026]!, shotReport).isScoreComplete, false);
+	const scored = new Game(games[2026]!, {...shotReport, ...capacityOnly});
+	assert.equal(scored.totalScore, 33);
+	assert.equal(scored.isScoreComplete, true);
+	await updateDoc(capacityRef, {defense_notes: "Strong defense", goes_under_the_trench: true});
+	await saveTeamHopperCapacity(admin.db, eventId, "4744", 30, admin.uid);
+	const updatedCapacity = (await getDocFromServer(capacityRef)).data()!;
+	assert.equal(updatedCapacity.max_ball_capacity, 30);
+	assert.equal(updatedCapacity.defense_notes, "Strong defense");
+	assert.equal(updatedCapacity.goes_under_the_trench, true);
+	for (const invalid of ["", "0", "-5", "1.5", "Infinity", "abc"]) {
+		await assert.rejects(saveTeamHopperCapacity(admin.db, eventId, "4744", invalid, admin.uid), /positive whole number/);
+	}
+	await assert.rejects(saveTeamHopperCapacity(inactive.db, eventId, "4744", 40, inactive.uid), assertDenied);
+	await event.update({active: false});
+	await assert.rejects(saveTeamHopperCapacity(admin.db, eventId, "4744", 40, admin.uid), assertDenied);
+	await event.update({active: true});
+	await saveTeamHopperCapacity(admin.db, eventId, "4744", 40, admin.uid);
+	assert.equal((await getDocFromServer(capacityRef)).data()?.max_ball_capacity, 40);
+	await assert.rejects(a.upload({...pit, team_number: 4744, queue_id: "stale-after-capacity", queued_at: 1}), /newer pit report/);
+	console.log("PASS: capacity-only scoring, preserved pit fields, validation, write permissions, and retry");
 } finally {
 	await Promise.all(clients.map(async ({app, db}) => { await terminate(db); await deleteApp(app); }));
 	await adminDb.terminate();

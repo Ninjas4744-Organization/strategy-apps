@@ -75,7 +75,8 @@ export const TeamItem = observer(({index, team, averageTotalScore}: TeamItemProp
 				</Rank>
 				<Details>
 					<Title>{teamNumber}</Title>
-					<Subtitle>{`${games.length} games • Avg: ${averageTotalScore} points`}</Subtitle>
+					<Subtitle>{`${games.length} games • Avg: ${averageTotalScore} points${team.isScoreComplete ? '' : ' (partial)'}`}</Subtitle>
+					{!team.isScoreComplete && <Subtitle>Add hopper capacity to include fuel scores</Subtitle>}
 				</Details>
 				<NavigationButtons>
 					<Icon name="chevron-right" />

@@ -27,6 +27,7 @@ export default observer(function AdminIndex() {
 	const {isAppAdmin} = userStore;
 
 	const [topTeam] = teamsRanked;
+	const hasPartialScores = teamsRanked.some(team => !team.isScoreComplete);
 
 	return <>
 		{teamsRanked.map(team => <Loader key={'team-loader-' + team.id} subscribe={team.subscribe} unsubscribe={team.unsubscribe} />)}
@@ -59,6 +60,9 @@ export default observer(function AdminIndex() {
 					<PageTitle
 						title="Team Analytics Dashboard"
 						subtitle={`${teamsRanked.length} teams analyzed • ${totalGamesCount} total games`}/>
+					{hasPartialScores && <View style={{margin: 16}}>
+						<Subtitle>Some fuel scores are missing from these rankings. Open a team and add its hopper capacity to include them; a full pit report is optional.</Subtitle>
+					</View>}
 					<IconsRow>
 						<StatCard>
 							<StatIcon name="emoji-events" color={appColors.amber500}/>
@@ -68,7 +72,7 @@ export default observer(function AdminIndex() {
 						<StatCard>
 							<StatIcon name="trending-up" color={appColors.green500}/>
 							<Title>{topTeam.averageTotalScore.toFixed(1)}</Title>
-							<Subtitle>Avg Score</Subtitle>
+							<Subtitle>{topTeam.isScoreComplete ? 'Avg Score' : 'Avg Score (partial)'}</Subtitle>
 						</StatCard>
 						<StatCard>
 							<StatIcon name="sports-esports" color={appColors.blue500}/>

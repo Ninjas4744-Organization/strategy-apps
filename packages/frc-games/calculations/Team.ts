@@ -8,6 +8,10 @@ export class Team {
 		public game: FRCGame,
 	) {}
 
+	get isScoreComplete(): boolean {
+		return this.games.every(game => game.isScoreComplete);
+	}
+
 	get averageTotalScore(): number {
 		if (this.games.length === 0) {
 			return 0;

@@ -1,5 +1,7 @@
 import type {FRCGame} from "../types.ts";
 import {MD2Colors} from "../colors";
+import {getFuelShootingStats, getHopperCapacity, isFuelScoreComplete} from "./rebuiltScoring";
+import type {Team} from "../calculations";
 
 enum TraversalLevel {
 	NONE = 'None',
@@ -10,7 +12,7 @@ enum TraversalLevel {
 
 const calculateBatchScore = (game: Record<string, any>, field: string) => {
 	let score = 0;
-	const maxBallCapacity = Number(game.max_ball_capacity) || 0;
+	const maxBallCapacity = getHopperCapacity(game.max_ball_capacity) ?? 0;
 	for (const batch of Array.isArray(game[field]) ? game[field] : []) {
 		const pct = Number(batch?.shotPct);
 		const misses = Number(batch?.missCount);
@@ -19,6 +21,9 @@ const calculateBatchScore = (game: Record<string, any>, field: string) => {
 	}
 	return score;
 };
+
+const averageShootingStat = (team: Team, stat: keyof ReturnType<typeof getFuelShootingStats>) =>
+	team.games.length ? team.games.reduce((sum, game) => sum + getFuelShootingStats(game.data)[stat], 0) / team.games.length : 0;
 
 export const REBUILT: FRCGame = {
 	sections: {
@@ -319,7 +324,29 @@ export const REBUILT: FRCGame = {
 		endgameScore: ['endgame_fuel_scored', 'traversal_level'],
 	},
 	totalScore: ['autonomousScore', 'teleopScore', 'endgameScore'],
+	isScoreComplete: isFuelScoreComplete,
 	mainPageSections: [
+		{
+			title: 'Recorded Shooting',
+			description: 'Match observations available without pit scouting',
+			cards: [
+				{
+					label: 'Avg Shooting Batches', icon: 'sports-handball', color: MD2Colors.blue500,
+					val: team => averageShootingStat(team, 'batches').toFixed(1),
+					numericVal: team => averageShootingStat(team, 'batches'),
+				},
+				{
+					label: 'Avg Hopper Loads Shot', icon: 'inventory', color: MD2Colors.orange500,
+					val: team => averageShootingStat(team, 'hopperLoads').toFixed(1),
+					numericVal: team => averageShootingStat(team, 'hopperLoads'),
+				},
+				{
+					label: 'Avg Misses', icon: 'close', color: MD2Colors.red500,
+					val: team => averageShootingStat(team, 'misses').toFixed(1),
+					numericVal: team => averageShootingStat(team, 'misses'),
+				},
+			],
+		},
 		{
 			title: 'Autonomous',
 			description: '',
@@ -342,7 +369,7 @@ export const REBUILT: FRCGame = {
 					label: 'Fuel Scored (Auto)',
 					icon: 'sports-handball',
 					color: MD2Colors.blue500,
-					val: (team) => team.getAverageScore('autonomous_fuel_scored').toFixed(1),
+					val: (team) => team.isScoreComplete ? team.getAverageScore('autonomous_fuel_scored').toFixed(1) : '—',
 					numericVal: (team) => team.getAverageScore('autonomous_fuel_scored'),
 				}
 			],
@@ -453,11 +480,21 @@ export const REBUILT: FRCGame = {
 		},
 	],
 	scoreSummary: [
-		{label: () => 'Total', val: game => game.totalScore.toFixed(1), color: MD2Colors.amber500},
-		{label: () => 'Autonomous', val: game => game.autonomousScore.toFixed(1), color: MD2Colors.orange500},
-		{label: () => 'Teleop', val: game => game.teleopScore.toFixed(1), color: MD2Colors.green500},
-		{label: () => 'Endgame', val: game => game.endgameScore.toFixed(1), color: MD2Colors.blue500},
+		{label: game => game.isScoreComplete ? 'Total' : 'Total (partial)', val: game => game.totalScore.toFixed(1), color: MD2Colors.amber500},
+		{label: game => game.isScoreComplete ? 'Autonomous' : 'Autonomous (partial)', val: game => game.autonomousScore.toFixed(1), color: MD2Colors.orange500},
+		{label: game => game.isScoreComplete ? 'Teleop' : 'Teleop (partial)', val: game => game.teleopScore.toFixed(1), color: MD2Colors.green500},
+		{label: game => game.isScoreComplete ? 'Endgame' : 'Endgame (partial)', val: game => game.endgameScore.toFixed(1), color: MD2Colors.blue500},
 	],
-	gameDetailedBreakdowns: [],
+	gameDetailedBreakdowns: [
+		{
+			title: 'Recorded Shooting',
+			stats: [
+				{label: 'Shooting Batches', val: game => String(getFuelShootingStats(game.data).batches), color: MD2Colors.blue500},
+				{label: 'Hopper Loads Shot', val: game => getFuelShootingStats(game.data).hopperLoads.toFixed(2), color: MD2Colors.orange500},
+				{label: 'Misses', val: game => String(getFuelShootingStats(game.data).misses), color: MD2Colors.red500},
+			],
+			extraStats: [],
+		},
+	],
 	teamDetailedBreakdowns: [],
 };

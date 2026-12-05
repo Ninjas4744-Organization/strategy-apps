@@ -60,3 +60,4 @@ export const initPitData = (year: number) => {
 };
 
 export * from './calculations';
+export * from './games/rebuiltScoring';

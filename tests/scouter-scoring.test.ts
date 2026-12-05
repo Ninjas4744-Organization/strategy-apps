@@ -1,5 +1,5 @@
 import {describe, expect, test} from "bun:test";
-import {Game, Team, games, initGameData, initPitData} from "../packages/frc-games";
+import {Game, Team, games, getFuelShootingStats, getHopperCapacity, initGameData, initPitData} from "../packages/frc-games";
 import {appendBatch, batchesOnPage, removeBatch, updateBatch} from "../packages/ui/game_form/game_field/fields/shooterBatches";
 
 describe('scouting form and scoring', () => {
@@ -73,6 +73,51 @@ describe('scouting form and scoring', () => {
 		expect(game.pages[3]!.sections(data)).not.toContain('teleop_fuel_scoring');
 		expect(game.pages[2]!.sections({...data, won_auto: true})).not.toContain('teleop_fuel_scoring');
 		expect(game.pages[3]!.sections({...data, won_auto: true})).toContain('teleop_fuel_scoring');
+	});
+
+	test('2026 reports without pit data retain shooting, passing and climb observations', () => {
+		const data = {...initGameData(2026), autonomous_climb: true, traversal_level: 'Level 2',
+			autonomous_fuel_scored: [{shotPct: 100, missCount: 2}],
+			teleop_fuel_scored: [{shotPct: 50, missCount: 1}],
+			endgame_fuel_scored: [{shotPct: 25, missCount: 0}],
+			teleop_fuel_passed: 12, teleop_fuel_passed_inactive: 7,
+		};
+		const team = new Team(games[2026]!);
+		const match = new Game(games[2026]!, data);
+		team.games = [match];
+		expect(getFuelShootingStats(match.data)).toEqual({batches: 3, hopperLoads: 1.75, misses: 3});
+		expect(match.traversalScore).toBe(35);
+		expect(team.getAverageValue('teleop_fuel_passed')).toBe(12);
+		expect(team.getAverageValue('teleop_fuel_passed_inactive')).toBe(7);
+		expect(match.isScoreComplete).toBe(false);
+		expect(team.isScoreComplete).toBe(false);
+		expect(match.game.scoreSummary[0]!.label(match)).toBe('Total (partial)');
+		const recordedShooting = team.game.mainPageSections.find(section => section.title === 'Recorded Shooting')!;
+		expect(recordedShooting.cards.map(card => card.val(team))).toEqual(['3.0', '1.8', '3.0']);
+		expect(match.game.gameDetailedBreakdowns[0]!.stats.map(stat => stat.val(match))).toEqual(['3', '1.75', '3']);
+
+		// The only additional data needed to recover fuel scores is capacity.
+		const complete = new Game(games[2026]!, {...data, max_ball_capacity: 20});
+		team.games = [complete];
+		expect(complete.isScoreComplete).toBe(true);
+		expect(team.isScoreComplete).toBe(true);
+		expect(complete.totalScore).toBe(67);
+		expect(getFuelShootingStats(complete.data)).toEqual(getFuelShootingStats(data));
+		expect(complete.game.scoreSummary[0]!.label(complete)).toBe('Total');
+	});
+
+	test('missing or invalid 2026 capacity never fabricates fuel scores', () => {
+		for (const capacity of [undefined, null, '', 'invalid', 0, -10, Infinity, 'Infinity', true, []]) {
+			expect(getHopperCapacity(capacity)).toBeUndefined();
+			const match = new Game(games[2026]!, {max_ball_capacity: capacity, teleop_fuel_scored: [{shotPct: 100, missCount: 0}]});
+			expect(match.isScoreComplete).toBe(false);
+			expect(match.totalScore).toBe(0);
+		}
+		expect(getHopperCapacity('20')).toBe(20);
+		for (const game of Object.values(games)) expect(new Game(game, {}).isScoreComplete).toBe(true);
+		const mixedTeam = new Team(games[2026]!);
+		mixedTeam.games = [new Game(games[2026]!, {}), new Game(games[2026]!, {teleop_fuel_scored: [{shotPct: 50, missCount: 0}]})];
+		expect(mixedTeam.isScoreComplete).toBe(false);
 	});
 
 	test('empty teams and sparse historical reports do not produce NaN', () => {

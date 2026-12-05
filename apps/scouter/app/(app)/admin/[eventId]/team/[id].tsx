@@ -9,6 +9,7 @@ import {EventContext, EventStore} from "@/lib/stores/eventStore";
 import {games} from "@ninjas-strategy/frc-games";
 import eventsStore from "@/lib/stores/eventsStore";
 import {ScrollView} from "react-native";
+import {HopperCapacityCard} from "@/lib/components/admin/HopperCapacityCard";
 
 const Container = styled(SafeAreaView).attrs({edges: ["left", "right", "bottom"]})`
 	background-color: transparent;
@@ -74,20 +75,17 @@ export default observer(function () {
 					</HeaderButtons>
 				),
 			}}/>
-		<ScrollView>
-			{event.year === 2026 && !(Number(team.pitData.max_ball_capacity) > 0) && <MessageCard>
-				<Title>Hopper capacity is missing</Title>
-				<Subtitle>Fuel score estimates need pit scouting capacity. Complete the pit report before relying on these rankings.</Subtitle>
-			</MessageCard>}
+		<ScrollView keyboardShouldPersistTaps="handled">
+			{event.year === 2026 && !team.isLoading && <HopperCapacityCard key={`${team.eventId}-${team.id}`} team={team} canEdit={event.active !== false} />}
 			<PageHeader>
 				<Row>
 					<Title>Team {id}</Title>
 				</Row>
 				<Row>
 					<StatItem icon="sports-esports" value={team.games.length} title="Games"/>
-					<StatItem icon="trending-up" value={team.averageTotalScore.toFixed(1)} title="Avg Score"/>
-					<StatItem icon="emoji-events" value={bestGame?.totalScore.toFixed(2) ?? 0} title="Best Score"/>
-					<StatItem icon="speed" value={(team.consistencyScore * 100).toFixed(1) + '%'} title="Consistency"/>
+					<StatItem icon="trending-up" value={team.averageTotalScore.toFixed(1)} title={team.isScoreComplete ? 'Avg Score' : 'Avg Score (partial)'}/>
+					<StatItem icon="emoji-events" value={bestGame?.totalScore.toFixed(2) ?? 0} title={team.isScoreComplete ? 'Best Score' : 'Best Score (partial)'}/>
+					<StatItem icon="speed" value={team.isScoreComplete ? (team.consistencyScore * 100).toFixed(1) + '%' : '—'} title="Consistency"/>
 				</Row>
 				<BeautifulButton label="Click here to view insights" icon="lightbulb" onPress={() => router.push(`/admin/${eventId}/breakdown/${id}` as Href)} />
 				<BeautifulButton label="Update pit scouting report" icon="assignment" onPress={() => router.push(`/admin/${eventId}/pit/${id}` as Href)} />
@@ -97,6 +95,7 @@ export default observer(function () {
 					<Row>
 						<Title>{section.title}</Title>
 					</Row>
+					{section.description ? <Subtitle>{section.description}</Subtitle> : null}
 					<Row>
 						{section.cards.map((card, index) => (
 							<StatItem

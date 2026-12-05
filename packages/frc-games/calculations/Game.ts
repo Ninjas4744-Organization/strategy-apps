@@ -43,6 +43,10 @@ export class Game {
 		) || 0;
 	}
 
+	get isScoreComplete(): boolean {
+		return this.game.isScoreComplete?.(this.data) ?? true;
+	}
+
 	getValue(field: string) {
 		return this.data[field] || 0;
 	}

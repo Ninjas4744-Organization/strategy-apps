@@ -25,7 +25,7 @@ export const DetailedGame = ({game}: DetailedGameProps) => {
 			</TouchableOpacity>
 		</Row>
 		<Row>
-			<Subtitle>Total Score: {game.totalScore} • {game.timestamp.toDateString()}</Subtitle>
+			<Subtitle>Total Score{game.isScoreComplete ? '' : ' (partial)'}: {game.totalScore} • {game.timestamp.toDateString()}</Subtitle>
 			<FlexGrow />
 		</Row>
 		{expanded && <ExpandedGameView game={game}/>}

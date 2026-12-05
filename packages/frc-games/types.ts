@@ -11,6 +11,7 @@ export type FRCGame = {
 	amountCalculations: Calculations;
 	totalCalculations: Calculations;
 	totalScore: string[];
+	isScoreComplete?: (data: Record<string, unknown>) => boolean;
 	mainPageSections: MainPageSection[];
 	insights: Insight[];
 	recommendations: Insight[];

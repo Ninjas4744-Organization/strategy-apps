@@ -3,12 +3,13 @@ import {Model} from '@/lib/interfaces/Model';
 import {collection, doc} from "firebase/firestore";
 import {db} from "@/lib/firebase/firestore";
 import {action, makeObservable, observable, runInAction} from "mobx";
-import {games, Team as TeamCalculation} from "@ninjas-strategy/frc-games";
+import {games, getHopperCapacity, Team as TeamCalculation} from "@ninjas-strategy/frc-games";
 import {combineLatest, type Subscription} from "rxjs";
 import {observeCollection, observeDoc} from "@/lib/utilities";
 import {showSnackbar} from "@ninjas-strategy/ui";
 import {DEMO_EVENT_ID, demoData} from "@/lib/demo/data";
 import userStore from "@/lib/stores/userStore";
+import {saveTeamHopperCapacity} from "@/lib/firebase/teamCapacity";
 
 export class Team extends TeamCalculation implements Model {
 	games: Game[] = [];
@@ -54,6 +55,19 @@ export class Team extends TeamCalculation implements Model {
 			event_year: this.eventYear,
 			team_number: this.teamNumber,
 		};
+	}
+
+	async saveHopperCapacity(value: string) {
+		const capacity = getHopperCapacity(value);
+		if (capacity === undefined || !Number.isSafeInteger(capacity)) throw new Error('Enter a positive whole number for hopper capacity.');
+		if (this.eventYear !== 2026) throw new Error('Hopper capacity is only used in REBUILT.');
+		if (userStore.isDemo) {
+			if (this.eventId !== DEMO_EVENT_ID || !demoData.isTeam(this.id)) throw new Error('Demo team unavailable.');
+			demoData.savePit(this.id, {...demoData.getPit(this.id), max_ball_capacity: capacity});
+			return;
+		}
+		if (!userStore.user || this.eventId === DEMO_EVENT_ID) throw new Error('Sign in before saving hopper capacity.');
+		await saveTeamHopperCapacity(db, this.eventId, this.id, capacity, userStore.user.uid);
 	}
 
 	subscribe() {
