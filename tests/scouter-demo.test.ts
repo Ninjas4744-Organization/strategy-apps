@@ -11,7 +11,7 @@ describe("account-free sample competition", () => {
 		expect(event.data().year).toBe(DEMO_YEAR);
 		const teamIds = (await firstValueFrom(demo.observe("teams"))).map(doc => doc.id);
 		expect(teamIds.length).toBe(6);
-		expect(event.data().teams).toEqual(teamIds.map(id => `frc${id}`));
+		expect([...event.data().teams].sort()).toEqual(teamIds.map(id => `frc${id}`).sort());
 		const matches = await firstValueFrom(demo.observe("matches"));
 		expect(matches.filter(match => match.data().match_type === "qualification")).toHaveLength(5);
 		expect(matches.filter(match => match.data().match_type === "practice")).toHaveLength(2);
@@ -29,13 +29,13 @@ describe("account-free sample competition", () => {
 		const demo = new DemoData();
 		let assignments: {id: string; data: () => Record<string, any>}[] = [];
 		const subscription = demo.observe("assignments").subscribe(value => { assignments = value; });
-		demo.setAssignment("match-5-team-9002", {scouter_id: DEMO_SCOUT_ID, match_number: "5", team_number: "9002"});
+		demo.setAssignment("match-5-team-2910", {scouter_id: DEMO_SCOUT_ID, match_number: "5", team_number: "2910"});
 		expect(assignments).toHaveLength(2);
-		demo.setAssignment("match-5-team-9002", {scouter_id: "demo-scout-2"});
-		expect(assignments.find(doc => doc.id === "match-5-team-9002")?.data().scouter_id).toBe("demo-scout-2");
+		demo.setAssignment("match-5-team-2910", {scouter_id: "demo-scout-2"});
+		expect(assignments.find(doc => doc.id === "match-5-team-2910")?.data().scouter_id).toBe("demo-scout-2");
 		demo.setActiveUser(DEMO_SCOUT_ID, false);
 		expect((await firstValueFrom(demo.observe("activeUsers"))).find(doc => doc.id === DEMO_SCOUT_ID)?.data().active).toBe(false);
-		demo.setAssignment("match-5-team-9002", null);
+		demo.setAssignment("match-5-team-2910", null);
 		expect(assignments).toHaveLength(1);
 		demo.reset();
 		expect((await firstValueFrom(demo.observe("activeUsers"))).find(doc => doc.id === DEMO_SCOUT_ID)?.data().active).toBe(true);
@@ -44,19 +44,19 @@ describe("account-free sample competition", () => {
 
 	test("demo match and pit submissions update sample analytics, not real or practice data", async () => {
 		const demo = new DemoData();
-		const initial = demo.getPit("9001");
-		demo.savePit("9001", {max_ball_capacity: 42});
-		expect(demo.getPit("9001").max_ball_capacity).toBe(42);
-		demo.saveGame("9001", "local-report", {...initGameData(DEMO_YEAR), team_number: 9001, game_number: 4, match_type: "qualification"});
-		demo.saveGame("9001", "local-practice", {...initGameData(DEMO_YEAR), team_number: 9001, game_number: 1, match_type: "practice"});
+		const initial = demo.getPit("4744");
+		demo.savePit("4744", {max_ball_capacity: 42});
+		expect(demo.getPit("4744").max_ball_capacity).toBe(42);
+		demo.saveGame("4744", "local-report", {...initGameData(DEMO_YEAR), team_number: 4744, game_number: 4, match_type: "qualification"});
+		demo.saveGame("4744", "local-practice", {...initGameData(DEMO_YEAR), team_number: 4744, game_number: 1, match_type: "practice"});
 		demo.saveGame("9999", "unrelated", {match_type: "qualification"});
-		const result = await firstValueFrom(demo.observeTeam("9001"));
+		const result = await firstValueFrom(demo.observeTeam("4744"));
 		expect(result.games).toHaveLength(4);
 		expect(result.games.some(doc => doc.id === "local-report")).toBe(true);
 		expect(result.pit.max_ball_capacity).toBe(42);
 		expect((await firstValueFrom(demo.observeTeam("9999"))).games).toEqual([]);
 		demo.reset();
-		expect(demo.getPit("9001")).toEqual(initial);
-		expect((await firstValueFrom(demo.observeTeam("9001"))).games).toHaveLength(3);
+		expect(demo.getPit("4744")).toEqual(initial);
+		expect((await firstValueFrom(demo.observeTeam("4744"))).games).toHaveLength(3);
 	});
 });

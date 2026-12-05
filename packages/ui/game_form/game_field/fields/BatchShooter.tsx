@@ -57,12 +57,13 @@ const LayoutCard = styled(Animated.View)`
 `;
 
 const LayoutRow = styled.View`flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: flex-start;`;
-const LayoutCol = styled.View`flex: 1; min-width: 125px; gap: 6px;`;
+const LayoutCol = styled.View`flex: 1; min-width: 200px; max-width: 100%; gap: 6px;`;
 const LayoutTitle = styled(Text)`font-size: 12px; font-weight: 800; opacity: 0.8;`;
 
-const InputRow = styled.View`flex-direction: row; gap: 8px; align-items: center;`;
+const InputRow = styled.View`flex-direction: row; min-width: 0px; gap: 8px; align-items: center;`;
 const NumberInput = styled.TextInput`
 	flex: 1;
+	min-width: 0px;
 	border-width: 1px;
 	border-radius: 12px;
 	padding: 10px 12px;
@@ -148,7 +149,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 
 					{openedBatch === b.batchNumber && <LayoutRow>
 						<LayoutCol>
-							<LayoutTitle>% Shot (of box)</LayoutTitle>
+							<LayoutTitle>Shot from box (%)</LayoutTitle>
 
 							<InputRow>
 								<NumberInput
@@ -171,7 +172,7 @@ export const BatchShooter = ({value, onChange, title, pageNum, shotPresets = [0,
 						</LayoutCol>
 
 						<LayoutCol>
-							<LayoutTitle>Misses (count)</LayoutTitle>
+							<LayoutTitle>Misses (within those shots)</LayoutTitle>
 
 							<InputRow>
 								<NumberInput

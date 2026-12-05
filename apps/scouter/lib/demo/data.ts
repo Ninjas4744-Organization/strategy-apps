@@ -5,9 +5,10 @@ import {UserType} from "../interfaces/UserType";
 export const DEMO_EVENT_ID = "2026-local-demo";
 export const DEMO_YEAR = 2026;
 export const DEMO_SCOUT_ID = "demo-scout-1";
-export const DEMO_TEAM = 9001;
-const teamNumbers = [9001, 9002, 9003, 9004, 9005, 9006];
+export const DEMO_TEAM = 4744;
+const teamNumbers = [4744, 2910, 2481, 4414, 1678, 1690];
 
+// Team numbers match the robot models used in the training video.
 // These are entirely synthetic sample observations, not exported competition
 // data or Firebase users. All edits live only in the current demo session.
 export type DemoDocument = Record<string, unknown>;
@@ -36,7 +37,8 @@ function initialData(): DemoState {
 	const matches: Documents = {};
 	for (const type of ["qualification", "practice"] as const) {
 		for (let number = 1; number <= (type === "qualification" ? 5 : 2); number++) {
-			const rotated = teamNumbers.map((_, index) => String(teamNumbers[(index + number - 1) % teamNumbers.length]));
+			const rotation = type === "qualification" && number === 4 ? 0 : number - 1;
+			const rotated = teamNumbers.map((_, index) => String(teamNumbers[(index + rotation) % teamNumbers.length]));
 			matches[`${type}-${number}`] = {
 				label: `${type === "qualification" ? "Qualification" : "Practice"} ${number}`,
 				match_number: String(number), match_type: type,
@@ -50,7 +52,7 @@ function initialData(): DemoState {
 		teams: Object.fromEntries(teamNumbers.map(n => [String(n), {team_number: n}])),
 		matches, users,
 		activeUsers: Object.fromEntries(Object.entries(users).map(([id, user]) => [id, {active: true, team: user.team, user_name: user.name, user_type: user.type}])),
-		assignments: {"match-4-team-9001": {owning_team: DEMO_TEAM, match_number: "4", team_number: "9001", scouter_id: DEMO_SCOUT_ID, scouter_name: users[DEMO_SCOUT_ID].name}},
+		assignments: {"match-4-team-4744": {owning_team: DEMO_TEAM, match_number: "4", team_number: String(DEMO_TEAM), scouter_id: DEMO_SCOUT_ID, scouter_name: users[DEMO_SCOUT_ID].name}},
 		pit: Object.fromEntries(teamNumbers.map((n, i) => [String(n), {
 			...initPitData(DEMO_YEAR), max_ball_capacity: 8 + i * 2, goes_under_the_trench: i % 2 === 0,
 			goes_over_the_bump: true, has_auto: true, can_climb_at_all: true, can_climb_in_auto: i % 2 === 0,
