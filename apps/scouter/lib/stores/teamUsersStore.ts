@@ -20,12 +20,14 @@ type TeamUsers = {
 
 class TeamUsersStore {
 	isLoading: boolean = false;
+	error: string | null = null;
 	users: TeamUsers = {};
 	private subscription: Subscription | null = null;
 
 	constructor() {
 		makeObservable(this, {
 			isLoading: observable,
+			error: observable,
 			users: observable.ref,
 			subscribeForCurrentTeam: action.bound,
 			unsubscribe: action.bound,
@@ -39,6 +41,7 @@ class TeamUsersStore {
 	reset() {
 		this.users = {};
 		this.isLoading = false;
+		this.error = null;
 	}
 
 	applyUsers(docs: CachedCollectionDoc[]) {
@@ -52,6 +55,7 @@ class TeamUsersStore {
 		}
 		this.users = nextUsers;
 		this.isLoading = false;
+		this.error = null;
 	}
 
 	subscribeForCurrentTeam() {
@@ -79,7 +83,10 @@ class TeamUsersStore {
 			},
 			error: error => {
 				showSnackbar(`Failed to load team users: ${error.message}`);
-				runInAction(() => this.reset());
+				runInAction(() => {
+					this.reset();
+					this.error = error.message;
+				});
 			},
 		});
 	}

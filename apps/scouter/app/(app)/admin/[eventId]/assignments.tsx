@@ -1,9 +1,9 @@
 import {useCallback, useContext} from "react";
-import {useFocusEffect} from "expo-router";
+import {type Href, useFocusEffect, useRouter} from "expo-router";
 import {ScrollView} from "react-native";
 import styled from "styled-components/native";
 import {observer} from "mobx-react-lite";
-import {CardSurface, FlexGrow, Icon, NativeSelect, type NativeSelectOption, Row, SimpleButton, Subtitle, Switch, Title, appColors} from "@ninjas-strategy/ui";
+import {BeautifulButton, CardSurface, FlexGrow, Icon, NativeSelect, type NativeSelectOption, Row, SimpleButton, Subtitle, Title, appColors} from "@ninjas-strategy/ui";
 import {EventContext, EventStore} from "@/lib/stores/eventStore";
 import assignmentsStore from "@/lib/stores/assignmentsStore";
 import teamUsersStore from "@/lib/stores/teamUsersStore";
@@ -74,6 +74,7 @@ const assignmentStatusDetail = (assignment: Assignment) => {
 export default observer(function AssignmentsPage() {
 	const eventStore = useContext(EventContext) as EventStore;
 	const eventId = eventStore.eventId;
+	const router = useRouter();
 	useFocusEffect(useCallback(() => {
 		assignmentsStore.subscribeForEvent(eventId);
 		teamUsersStore.subscribeForCurrentTeam();
@@ -174,26 +175,9 @@ export default observer(function AssignmentsPage() {
 				<Subtitle>{assignmentsStore.assignmentsList.length} assigned robots</Subtitle>
 			</PageHeader>
 			<AssignmentCard>
-				<Title>Active Scouters</Title>
-				<Subtitle>Only active scouters can submit reports for this event.</Subtitle>
-				{teamUsersStore.scouters.length === 0 ? (
-					<Subtitle>Students need to register with the team member code first.</Subtitle>
-				) : teamUsersStore.scouters.map(scouter => {
-					const active = eventActiveUsersStore.activeUsers[scouter.id]?.active === true;
-
-					return (
-						<UserRow key={scouter.id}>
-							<Icon name={active ? "person" : "person-off"} size={22} />
-							<UserCopy>
-								<Title>{scouter.name}</Title>
-							</UserCopy>
-							<Switch
-								disabled={assignmentsStore.isSavingDraw}
-								value={active}
-								onValueChange={nextActive => eventActiveUsersStore.setUserActive(eventId, scouter, nextActive)} />
-						</UserRow>
-					);
-				})}
+				<Title>Available scouters</Title>
+				<Subtitle>{teamUsersStore.error || eventActiveUsersStore.error ? "Could not load availability. Open Active scouters to retry." : teamUsersStore.isLoading || eventActiveUsersStore.isLoading ? "Loading availability…" : `${activeScouters.length} scouters available for this event.`}</Subtitle>
+				<BeautifulButton icon="people" label="Manage active scouters" onPress={() => router.push(`/admin/${eventId}/active-scouters` as Href)} />
 			</AssignmentCard>
 			{assignmentsStore.error ? <AssignmentCard>
 				<Title>Assignments failed to load</Title>
@@ -213,7 +197,7 @@ export default observer(function AssignmentsPage() {
 			{!hasScouters && (
 				<AssignmentCard>
 					<Title>No active scouters yet</Title>
-					<Subtitle>Turn on at least one scouter above before assigning robots.</Subtitle>
+					<Subtitle>Mark at least one scouter as available in Active scouters before assigning robots.</Subtitle>
 				</AssignmentCard>
 			)}
 			{isScheduleLoading ? (
@@ -355,15 +339,6 @@ const AssignmentCard = styled(CardSurface)`
 	margin: 8px 16px;
 	padding: 14px;
 	gap: 8px;
-`;
-
-const UserRow = styled(Row)`
-	min-height: 48px;
-`;
-
-const UserCopy = styled.View`
-	flex: 1;
-	min-width: 0;
 `;
 
 const ErrorText = styled(Subtitle)`

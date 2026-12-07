@@ -82,7 +82,7 @@ export function AssignmentDrawCard({eventId, eventName, matches, scouters, assig
 			<Subtitle>Fill unassigned robots with a balanced random draw. Existing assignments stay in place; playing and finished matches are skipped.</Subtitle>
 			{loading ? <Subtitle>Loading assignments and participants…</Subtitle> : <>
 				<Title>Participants · {selectedScouters.length} selected</Title>
-				{scouters.length === 0 ? <Subtitle>Activate scouters above to include them in the draw.</Subtitle> : <Participants>
+				{scouters.length === 0 ? <Subtitle>Mark scouters as available in Active scouters to include them in the draw.</Subtitle> : <Participants>
 					{scouters.map(scouter => <Host key={scouter.id} matchContents>
 						<Checkbox label={scouter.name} value={!excluded.includes(scouter.id)} disabled={blocked}
 							onValueChange={checked => setExcluded(current => checked ? current.filter(id => id !== scouter.id) : [...current, scouter.id])} />

@@ -24,12 +24,14 @@ type EventActiveUsers = {
 
 class EventActiveUsersStore {
 	isLoading: boolean = false;
+	error: string | null = null;
 	activeUsers: EventActiveUsers = {};
 	private subscription: Subscription | null = null;
 
 	constructor() {
 		makeObservable(this, {
 			isLoading: observable,
+			error: observable,
 			activeUsers: observable.ref,
 			subscribeForEvent: action.bound,
 			unsubscribe: action.bound,
@@ -44,6 +46,7 @@ class EventActiveUsersStore {
 	reset() {
 		this.activeUsers = {};
 		this.isLoading = false;
+		this.error = null;
 	}
 
 	applyActiveUsers(docs: CachedCollectionDoc[]) {
@@ -60,6 +63,7 @@ class EventActiveUsersStore {
 		}
 		this.activeUsers = nextActiveUsers;
 		this.isLoading = false;
+		this.error = null;
 	}
 
 	subscribeForEvent(eventId: string) {
@@ -87,7 +91,10 @@ class EventActiveUsersStore {
 				}),
 				error: error => {
 					showSnackbar(`Failed to load event access: ${error.message}`);
-					runInAction(() => this.reset());
+					runInAction(() => {
+						this.reset();
+						this.error = error.message;
+					});
 				},
 			});
 			return;
@@ -98,7 +105,10 @@ class EventActiveUsersStore {
 			},
 			error: error => {
 				showSnackbar(`Failed to load event users: ${error.message}`);
-				runInAction(() => this.reset());
+				runInAction(() => {
+					this.reset();
+					this.error = error.message;
+				});
 			},
 		});
 	}
@@ -111,12 +121,14 @@ class EventActiveUsersStore {
 		this.reset();
 	}
 
-	async setUserActive(eventId: string, user: TeamUser, active: boolean) {
+	async setUserActive(eventId: string, user: TeamUser, active: boolean): Promise<boolean> {
 		if (userStore.isDemo) {
-			if (eventId === DEMO_EVENT_ID) demoData.setActiveUser(user.id, active);
-			return;
+			if (eventId !== DEMO_EVENT_ID) return false;
+			demoData.setActiveUser(user.id, active);
+			return true;
 		}
-		if (eventId === DEMO_EVENT_ID || !userStore.user) return;
+		if (eventId === DEMO_EVENT_ID || !userStore.user || !userStore.isAdmin
+			|| (!userStore.isAppAdmin && user.team !== userStore.userData?.team)) return false;
 		try {
 			await setDoc(doc(db, 'events', eventId, 'activeUsers', user.id), {
 				active,
@@ -126,8 +138,10 @@ class EventActiveUsersStore {
 				updated_by: userStore.user?.uid,
 				updated_at: serverTimestamp(),
 			}, {merge: true});
+			return true;
 		} catch (e) {
 			showSnackbar(`Failed to update event user: ${e}`);
+			return false;
 		}
 	}
 

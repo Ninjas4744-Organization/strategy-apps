@@ -34,6 +34,10 @@ export default observer(function AdminIndex() {
 		<ScrollView>
 			{isLoading ? Array.from({length: 5}).map((_, i) => <TeamItemSkeleton key={i} />) : <>
 				<BeautifulButton
+					label="Active scouters"
+					icon="people"
+					onPress={() => router.push(`/admin/${eventId}/active-scouters` as Href)} />
+				<BeautifulButton
 					label="Assign scouters"
 					icon="person-add"
 					onPress={() => router.push(`/admin/${eventId}/assignments` as Href)} />

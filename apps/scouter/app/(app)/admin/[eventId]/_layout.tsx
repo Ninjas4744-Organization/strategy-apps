@@ -47,6 +47,7 @@ export default observer(function EventLayout() {
 						contentStyle: {backgroundColor: 'transparent'},
 					}}>
 					<Stack.Screen name="index" options={{title: `${event?.name} (${event?.id})`}}/>
+					<Stack.Screen name="active-scouters" options={{headerTitle: 'Active Scouters'}} />
 					<Stack.Screen
 						name="assignments"
 						options={{
