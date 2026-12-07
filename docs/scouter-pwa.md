@@ -92,6 +92,23 @@ lookups require the online Worker and an authorized app-admin session.
 - A newly downloaded PWA version waits for old app windows to close (no forced reload during a match). Failed/incomplete installs cannot replace a previous working service worker. Apply updates between matches, with connectivity.
 - Offline mode is not offline registration or first sign-in. Live event updates, remote admin mutations, TBA/Nexus services and native push notifications require connectivity; web push for queue alerts is not implemented. Keep the app open at breaks until pending reports have synchronized.
 
+## Scouting assignments and availability
+
+Event administrators can open **Active scouters** to mark which members of their
+own team are available for that event. The assignment draw uses only available
+scouters, balances workloads and leaves existing assignments in place. A preview
+shows new assignments and any robots left uncovered before saving.
+
+**Export / share** exports saved assignments as PDF, text or CSV. The PDF includes
+tables by match and by scouter, repeated headers and page numbers. Its bundled
+Hebrew font is included in the offline app shell.
+
+The installed native runtime `0.6` does not include ExpoSharing. Updates detect
+that capability before loading the module: iOS uses its built-in file share
+sheet, while older Android builds offer **Export from website**. Direct native
+file sharing on Android becomes available in a new build containing ExpoSharing.
+Publishing an OTA update alone does not add that native capability.
+
 ## Verification
 
 See [competition readiness](scouter-competition-readiness.md).

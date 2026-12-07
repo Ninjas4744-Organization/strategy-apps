@@ -4,6 +4,8 @@ import styled from "styled-components/native";
 import {BeautifulButton, CardSurface, NativeSelect, Row, SimpleButton, Subtitle, Title, showSnackbar} from "@ninjas-strategy/ui";
 import {assignmentExportFilename, buildAssignmentExport, canDrawMatch, drawAssignments, type AssignmentDraw, type AssignmentExportFormat, type DrawMatch, type DrawScouter, type ScoutingSlot} from "@/lib/assignment-draw";
 import {shareAssignmentFile} from "@/lib/share-assignment-file";
+import {Linking} from "react-native";
+import {AssignmentSharingUnavailableError, assignmentWebExportUrl} from "@/lib/native-assignment-sharing";
 
 type Props = {
 	eventId: string;
@@ -24,6 +26,7 @@ export function AssignmentDrawCard({eventId, eventName, matches, scouters, assig
 	const [preview, setPreview] = useState<{signature: string; draw: AssignmentDraw} | null>(null);
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const [exportError, setExportError] = useState<string | null>(null);
+	const [needsWebExport, setNeedsWebExport] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const upcoming = matches.filter(canDrawMatch);
 	const first = from || upcoming[0]?.matchNumber || "";
@@ -57,6 +60,7 @@ export function AssignmentDrawCard({eventId, eventName, matches, scouters, assig
 	const exportFile = async () => {
 		if (blocked || !assignments.length) return;
 		setExportError(null);
+		setNeedsWebExport(false);
 		setExporting(true);
 		try {
 			let contents: string | Uint8Array;
@@ -70,7 +74,8 @@ export function AssignmentDrawCard({eventId, eventName, matches, scouters, assig
 			if (result === "downloaded") showSnackbar("File downloaded. Attach it in WhatsApp to share.");
 		} catch (error) {
 			console.error("[Assignment export] Failed to create or share file", error);
-			setExportError("Could not export the file. Try again.");
+			setNeedsWebExport(error instanceof AssignmentSharingUnavailableError);
+			setExportError(error instanceof AssignmentSharingUnavailableError ? error.message : "Could not export the file. Try again.");
 		} finally {
 			setExporting(false);
 		}
@@ -126,6 +131,9 @@ export function AssignmentDrawCard({eventId, eventName, matches, scouters, assig
 			<NativeSelect label="File format" value={format} disabled={blocked} options={[{label: "PDF (.pdf) — tables for WhatsApp", value: "pdf"}, {label: "Text (.txt) — easy to read", value: "txt"}, {label: "CSV (.csv) — Excel / Sheets", value: "csv"}]} onSelect={value => setFormat(value as AssignmentExportFormat)} />
 			<BeautifulButton icon="share" label={exporting ? "Exporting…" : "Export / share file"} disabled={blocked || !assignments.length} onPress={exportFile} />
 			{exportError && <ErrorText selectable accessibilityRole="alert">{exportError}</ErrorText>}
+			{needsWebExport && <BeautifulButton icon="open-in-browser" label="Export from website" onPress={() => {
+				void Linking.openURL(assignmentWebExportUrl(eventId)).catch(() => setExportError("Could not open the website. Open scouting.davinci4744.com in your browser."));
+			}} />}
 		</Card>
 	</>;
 }
