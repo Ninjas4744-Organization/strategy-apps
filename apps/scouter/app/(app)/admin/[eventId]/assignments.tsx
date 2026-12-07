@@ -11,6 +11,8 @@ import eventActiveUsersStore from "@/lib/stores/eventActiveUsersStore";
 import eventMatchesStore from "@/lib/stores/eventMatchesStore";
 import userStore from "@/lib/stores/userStore";
 import {type Assignment} from "@/lib/models/Assignment";
+import {AssignmentDrawCard} from "@/lib/components/assignment-draw-card";
+import eventsStore from "@/lib/stores/eventsStore";
 
 const UNASSIGNED_VALUE = "__unassigned__";
 
@@ -166,7 +168,7 @@ export default observer(function AssignmentsPage() {
 	};
 
 	return <>
-		<ScrollView>
+		<ScrollView contentInsetAdjustmentBehavior="automatic">
 			<PageHeader>
 				<Title>Scouting Assignments</Title>
 				<Subtitle>{assignmentsStore.assignmentsList.length} assigned robots</Subtitle>
@@ -186,12 +188,28 @@ export default observer(function AssignmentsPage() {
 								<Title>{scouter.name}</Title>
 							</UserCopy>
 							<Switch
+								disabled={assignmentsStore.isSavingDraw}
 								value={active}
 								onValueChange={nextActive => eventActiveUsersStore.setUserActive(eventId, scouter, nextActive)} />
 						</UserRow>
 					);
 				})}
 			</AssignmentCard>
+			{assignmentsStore.error ? <AssignmentCard>
+				<Title>Assignments failed to load</Title>
+				<ErrorText selectable>{assignmentsStore.error}</ErrorText>
+				<SimpleButton accessibilityRole="button" onPress={() => assignmentsStore.subscribeForEvent(eventId)}><Subtitle>Retry loading assignments</Subtitle></SimpleButton>
+			</AssignmentCard> : <AssignmentDrawCard
+				key={eventId}
+				eventId={eventId}
+				eventName={eventsStore.events[eventId]?.name ?? eventId}
+				matches={qualificationMatches}
+				scouters={activeScouters}
+				assignments={assignmentsStore.assignmentsList}
+				loading={assignmentsStore.isLoading || isScheduleLoading || teamUsersStore.isLoading || eventActiveUsersStore.isLoading}
+				saving={assignmentsStore.isSavingDraw}
+				onSave={(slots, matches) => assignmentsStore.createDraw(eventId, slots, matches)}
+			/>}
 			{!hasScouters && (
 				<AssignmentCard>
 					<Title>No active scouters yet</Title>
@@ -256,7 +274,7 @@ export default observer(function AssignmentsPage() {
 											matchNumber={match.matchNumber}
 											teamNumber={teamNumber}
 											assignment={assignmentsByRobot.get(`${match.matchNumber}:${teamNumber}`)}
-											disabled={!hasScouters}
+											disabled={!hasScouters || assignmentsStore.isSavingDraw}
 											options={optionsForRobot(match.matchNumber, assignmentsByRobot.get(`${match.matchNumber}:${teamNumber}`))}
 											onAssign={assignRobot}
 										/>
@@ -268,7 +286,7 @@ export default observer(function AssignmentsPage() {
 											matchNumber={match.matchNumber}
 											teamNumber={teamNumber}
 											assignment={assignmentsByRobot.get(`${match.matchNumber}:${teamNumber}`)}
-											disabled={!hasScouters}
+											disabled={!hasScouters || assignmentsStore.isSavingDraw}
 											options={optionsForRobot(match.matchNumber, assignmentsByRobot.get(`${match.matchNumber}:${teamNumber}`))}
 											onAssign={assignRobot}
 										/>

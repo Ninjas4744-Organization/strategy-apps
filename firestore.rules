@@ -245,6 +245,10 @@ service cloud.firestore {
 			}
 
 				match /assignments/{assignmentId} {
+					// Draw transactions check empty robot slots before creating assignments.
+					// This grants no access to another team's existing assignment data.
+					allow get: if isTeamAdmin()
+						&& !exists(/databases/$(database)/documents/events/$(eventId)/assignments/$(assignmentId));
 					allow read: if isAppAdmin()
 						|| (isTeamAdmin() && hasAssignmentTeam() && isSameTeam(resource.data.owning_team))
 						|| isAssignmentOwner();

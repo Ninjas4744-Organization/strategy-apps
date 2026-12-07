@@ -8,6 +8,8 @@ import userStore from "@/lib/stores/userStore";
 import {observeCollection} from "@/lib/utilities";
 import {observeCachedCollection, type CachedCollectionDoc} from "@/lib/firebase/scoutingCache";
 import {DEMO_EVENT_ID, DEMO_SCOUT_ID, DEMO_TEAM, demoData} from "@/lib/demo/data";
+import {assignmentIdFor, canDrawMatch, type DrawMatch} from "@/lib/assignment-draw";
+import {saveAssignmentDraw} from "@/lib/firebase/assignment-draw";
 
 type Assignments = {
 	[assignmentId: string]: Assignment;
@@ -19,10 +21,6 @@ export type AssignmentInput = {
 	scouterId: string;
 	scouterName: string;
 };
-
-const assignmentIdFor = (matchNumber: string, teamNumber: string) => (
-	`match-${matchNumber.trim()}-team-${teamNumber.trim()}`.replace(/[^A-Za-z0-9_-]/g, '_')
-);
 
 const normalizeAssignment = (assignment: AssignmentInput): AssignmentInput => ({
 	...assignment,
@@ -44,6 +42,8 @@ const logFirebaseError = (label: string, error: unknown, context: Record<string,
 
 class AssignmentsStore {
 	isLoading: boolean = false;
+	error: string | null = null;
+	isSavingDraw: boolean = false;
 	assignments: Assignments = {};
 	private subscription: Subscription | null = null;
 	private subscribedEventId: string | null = null;
@@ -51,6 +51,8 @@ class AssignmentsStore {
 	constructor() {
 		makeObservable(this, {
 			isLoading: observable,
+			error: observable,
+			isSavingDraw: observable,
 			assignments: observable.ref,
 			subscribeForEvent: action.bound,
 			subscribeForScouter: action.bound,
@@ -58,6 +60,7 @@ class AssignmentsStore {
 			reset: action.bound,
 			applyAssignments: action.bound,
 			createAssignment: action.bound,
+			createDraw: action.bound,
 			updateAssignment: action.bound,
 			deleteAssignment: action.bound,
 			assignmentsList: computed,
@@ -67,6 +70,7 @@ class AssignmentsStore {
 	reset() {
 		this.assignments = {};
 		this.isLoading = false;
+		this.error = null;
 		this.subscribedEventId = null;
 	}
 
@@ -78,6 +82,7 @@ class AssignmentsStore {
 		}
 		this.assignments = nextAssignments;
 		this.isLoading = false;
+		this.error = null;
 	}
 
 	subscribeForEvent(eventId: string) {
@@ -128,7 +133,10 @@ class AssignmentsStore {
 					userTeam: userStore.userData?.team,
 				});
 				showSnackbar(`Failed to load assignments: ${error.message}`);
-				runInAction(() => this.reset());
+				runInAction(() => {
+					this.reset();
+					this.error = error.message;
+				});
 			},
 		});
 	}
@@ -268,6 +276,62 @@ class AssignmentsStore {
 				userTeam: userStore.userData?.team,
 			});
 			showSnackbar(`Failed to create assignment: ${e}`);
+		}
+	}
+
+	async createDraw(eventId: string, inputs: AssignmentInput[], matches: DrawMatch[]): Promise<{savedCount: number; error?: string}> {
+		if (this.isSavingDraw || this.isLoading || this.error || this.subscribedEventId !== eventId) {
+			return {savedCount: 0, error: 'Wait for assignments to load, then try again.'};
+		}
+		if ((!userStore.isDemo && (!userStore.isAdmin || !userStore.user || !userStore.userData))
+			|| (eventId === DEMO_EVENT_ID) !== userStore.isDemo) {
+			return {savedCount: 0, error: 'An administrator must be signed in to save a draw.'};
+		}
+		const assignments = inputs.map(normalizeAssignment);
+		const robots = new Set<string>();
+		const people = new Set<string>();
+		for (const slot of assignments) {
+			const robotKey = `${slot.matchNumber}:${slot.teamNumber}`;
+			const personKey = `${slot.matchNumber}:${slot.scouterId}`;
+			const match = matches.find(item => item.matchNumber === slot.matchNumber);
+			if (!slot.scouterId || !match || !canDrawMatch(match)
+				|| ![...match.redTeams, ...match.blueTeams].includes(slot.teamNumber)
+				|| robots.has(robotKey) || people.has(personKey)
+				|| this.hasRobotAssignment(slot.matchNumber, slot.teamNumber)
+				|| this.hasScouterAssignment(slot.matchNumber, slot.scouterId)) {
+				return {savedCount: 0, error: 'The schedule or assignments changed. Generate a new preview.'};
+			}
+			robots.add(robotKey);
+			people.add(personKey);
+		}
+		if (!assignments.length) return {savedCount: 0, error: 'There are no new assignments to save.'};
+		this.isSavingDraw = true;
+		let savedCount = 0;
+		const team = userStore.isDemo ? DEMO_TEAM : userStore.userData!.team;
+		const creator = userStore.user?.uid ?? DEMO_SCOUT_ID;
+		try {
+			if (userStore.isDemo) {
+				for (const slot of assignments) {
+					demoData.setAssignment(assignmentIdFor(slot.matchNumber, slot.teamNumber), {
+						owning_team: team, team_number: slot.teamNumber, match_number: slot.matchNumber,
+						scouter_id: slot.scouterId, scouter_name: slot.scouterName,
+					});
+					savedCount++;
+				}
+			} else {
+				await saveAssignmentDraw(db, eventId, assignments, matches, team, creator, this.assignmentsList, count => {
+					savedCount = count;
+				});
+			}
+			showSnackbar(`${savedCount} ${userStore.isDemo ? 'demo ' : ''}assignments saved`);
+			return {savedCount};
+		} catch (error) {
+			logFirebaseError('createDraw:error', error, {eventId, savedCount, total: assignments.length});
+			return {savedCount, error: `${savedCount} of ${assignments.length} saved. ${error instanceof Error ? error.message : 'Saving failed. Check your connection and try again.'}`};
+		} finally {
+			runInAction(() => {
+				this.isSavingDraw = false;
+			});
 		}
 	}
 
