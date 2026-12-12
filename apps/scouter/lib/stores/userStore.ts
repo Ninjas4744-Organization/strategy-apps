@@ -10,6 +10,8 @@ import {Subscription} from "rxjs";
 import {observeCachedDoc, type CachedDoc} from "@/lib/firebase/scoutingCache";
 import {demoData} from "@/lib/demo/data";
 
+import {clearVisionCache} from '@/lib/vision/client';
+
 const DEMO_SESSION_KEY = "scouter:local-demo:v1";
 
 class UserStore {
@@ -53,6 +55,7 @@ class UserStore {
 
 	listenToAuthChanges() {
 		onAuthStateChanged(auth, async (u) => {
+			if (this.user?.uid && this.user.uid !== u?.uid) void clearVisionCache(AsyncStorage, this.user.uid).catch(() => {});
 			const initial = this.initialAuth;
 			this.initialAuth = false;
 			// Migrate old installed clients out of anonymous Firebase auth. Never
@@ -135,7 +138,9 @@ class UserStore {
 			});
 			return;
 		}
+		const previousUid = this.user?.uid;
 		await fbSignOut(auth);
+		if (previousUid) await clearVisionCache(AsyncStorage, previousUid).catch(() => {});
 		runInAction(() => {
 			this.unsubscribe();
 			this.user = null;
