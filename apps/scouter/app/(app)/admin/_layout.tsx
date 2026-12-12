@@ -43,6 +43,7 @@ export default observer(function AdminLayout() {
 				<Stack.Protected guard={!isDemo && userStore.isAppAdmin}>
 					<Stack.Screen name="addEvent" />
 					<Stack.Screen name="registrationCodes" />
+					<Stack.Screen name="visionAccess" />
 				</Stack.Protected>
 			</Stack>
 		</StackWrapper>

@@ -27,6 +27,7 @@ export default observer(function AdminIndex() {
 						isDemo && {onPress: () => router.replace('/(app)/demo'), icon: 'arrow-back'},
 						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/addEvent'), icon: 'add'},
 						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/registrationCodes'), icon: 'person-add'},
+						userData?.type === UserType.APP_ADMIN && {onPress: () => router.push('/admin/visionAccess'), icon: 'visibility'},
 						{onPress: () => signOut().then(() => router.replace('/')), icon: 'logout'},
 					]} />} />
 			<PendingReports />

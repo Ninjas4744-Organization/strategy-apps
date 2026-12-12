@@ -6,15 +6,19 @@ import {Card, CardTitle, Row, Icon, Subtitle} from "@ninjas-strategy/ui";
 import {BreakdownSection, ScoreItem} from "./Breakdown";
 import {chunkArray} from "@/lib/utilities";
 
+import type {VisionMatch} from '@/lib/vision/client';
+import {VisionGame} from './VisionAnalysis';
+
 type DetailedGameProps = {
 	game: Game;
+	vision?: VisionMatch;
 }
 
 const FlexGrow = styled.View`
 	flex-grow: 1;
 `;
 
-export const DetailedGame = ({game}: DetailedGameProps) => {
+export const DetailedGame = ({game, vision}: DetailedGameProps) => {
 	const [expanded, setExpanded] = useState(false);
 	return <Card>
 		<Row>
@@ -28,7 +32,7 @@ export const DetailedGame = ({game}: DetailedGameProps) => {
 			<Subtitle>Total Score{game.isScoreComplete ? '' : ' (partial)'}: {game.totalScore} • {game.timestamp.toDateString()}</Subtitle>
 			<FlexGrow />
 		</Row>
-		{expanded && <ExpandedGameView game={game}/>}
+		{expanded && <><ExpandedGameView game={game}/>{vision && <VisionGame match={vision} game={game}/>}</>}
 	</Card>;
 };
 
